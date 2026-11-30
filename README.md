@@ -7,7 +7,7 @@ department management, scheduling, attendance, leave requests and internal
 communication. It includes an Arabic/English web portal, an Expo mobile app and
 a Spring Boot API.
 
-Start with the [beginner code guide](documentation/beginner-code-guide.md) to follow
+Start with the [code comments](<documentation/CODE COMMENTS.md>) to follow
 one feature from its screen to the database.
 
 ## Project structure
