@@ -55,21 +55,22 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceResponse checkIn(String nationalId, CheckInRequest req,
-                                      HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findForAuthentication(nationalId)
+                                      HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findForAuthentication(nationalId)
                 .filter(e -> e.getStatus() == Employee.Status.ACTIVE)
                 .orElseThrow(() -> new SecurityException("Active account required"));
         LocalDate today = window.now().toLocalDate();
 
         // Prevent double check-in
-        if (attendanceRepository.findByEmployeeIdAndAttendanceDate(emp.getId(), today).isPresent()) {
+        if (attendanceRepository.findByEmployeeIdAndAttendanceDate(employee.getId(), today).isPresent()) {
             throw new IllegalStateException("You have already checked in today.");
         }
 
         // Fetch schedule once — used for both the shift-window guard and LATE/PRESENT calculation
         Optional<WeeklySchedule> scheduleOpt = scheduleRepository
-                .findCurrentForEmployee(emp.getId(), today, today.minusDays(7));
+                .findCurrentForEmployee(employee.getId(), today, today.minusDays(7));
 
+        // Being near the office is not enough: the employee must also have an open shift.
         if (!window.isOpen(scheduleOpt.orElse(null), window.now())) {
             throw new IllegalStateException("Check-in requires an assigned work day and an open shift window");
         }
@@ -110,7 +111,7 @@ public class AttendanceService {
         }
 
         Attendance record = Attendance.builder()
-                .employee(emp)
+                .employee(employee)
                 .attendanceDate(today)
                 .checkInTime(now)
                 .checkInLatitude(BigDecimal.valueOf(req.getLatitude()))
@@ -122,10 +123,10 @@ public class AttendanceService {
 
         record = attendanceRepository.save(record);
 
-        auditService.log(AuditService.CHECK_IN, emp,
+        auditService.log(AuditService.CHECK_IN, employee,
                 Map.of("status", status, "lat", req.getLatitude(), "lng", req.getLongitude(),
                         "bypassed", bypassed, "minutesLate", minutesLate),
-                httpReq);
+                httpRequest);
 
         log.info("[ATTENDANCE] Check-in: {} → {} ({}min late)", nationalId, status, minutesLate);
         return toResponse(record, scheduleOpt.orElse(null));
@@ -135,14 +136,14 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceResponse checkOut(String nationalId, CheckOutRequest req,
-                                       HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findForAuthentication(nationalId)
+                                       HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findForAuthentication(nationalId)
                 .filter(e -> e.getStatus() == Employee.Status.ACTIVE)
                 .orElseThrow(() -> new SecurityException("Active account required"));
         LocalDate today = window.now().toLocalDate();
 
         Attendance record = attendanceRepository
-                .findByEmployeeIdAndAttendanceDate(emp.getId(), today)
+                .findByEmployeeIdAndAttendanceDate(employee.getId(), today)
                 .orElseThrow(() -> new IllegalStateException("No check-in found for today."));
 
         if (record.getCheckOutTime() != null) {
@@ -163,11 +164,11 @@ public class AttendanceService {
         record = attendanceRepository.save(record);
 
         Optional<WeeklySchedule> scheduleOpt = scheduleRepository
-                .findCurrentForEmployee(emp.getId(), today, today.minusDays(7));
+                .findCurrentForEmployee(employee.getId(), today, today.minusDays(7));
 
-        auditService.log(AuditService.CHECK_OUT, emp,
+        auditService.log(AuditService.CHECK_OUT, employee,
                 Map.of("lat", req.getLatitude(), "lng", req.getLongitude(), "inFence", inFence),
-                httpReq);
+                httpRequest);
 
         log.info("[ATTENDANCE] Check-out: {} at {}", nationalId, now);
         return toResponse(record, scheduleOpt.orElse(null));
@@ -177,13 +178,13 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public AttendanceResponse getToday(String nationalId) {
-        Employee emp = findActive(nationalId);
+        Employee employee = findActive(nationalId);
         LocalDate today = window.now().toLocalDate();
 
         Optional<Attendance> record = attendanceRepository
-                .findByEmployeeIdAndAttendanceDate(emp.getId(), today);
+                .findByEmployeeIdAndAttendanceDate(employee.getId(), today);
         Optional<WeeklySchedule> schedule = scheduleRepository
-                .findCurrentForEmployee(emp.getId(), today, today.minusDays(7));
+                .findCurrentForEmployee(employee.getId(), today, today.minusDays(7));
 
         return record
                 .map(a -> toResponse(a, schedule.orElse(null)))
@@ -194,9 +195,9 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public Page<AttendanceResponse> getHistory(String nationalId, int page, int size) {
-        Employee emp = findActive(nationalId);
+        Employee employee = findActive(nationalId);
         return attendanceRepository
-                .findByEmployeeIdOrderByAttendanceDateDesc(emp.getId(),
+                .findByEmployeeIdOrderByAttendanceDateDesc(employee.getId(),
                         PageRequest.of(page, size, Sort.by("attendanceDate").descending()))
                 .map(a -> toResponse(a, null));
     }
@@ -303,8 +304,8 @@ public class AttendanceService {
     }
 
     private AdminAttendanceSummary.EmployeeAttendanceRow toRow(Attendance a) {
-        var emp  = a.getEmployee();
-        var dept = emp.getDepartment();
+        var employee  = a.getEmployee();
+        var dept = employee.getDepartment();
         Long workedMins = null;
         if (a.getCheckInTime() != null && a.getCheckOutTime() != null) {
             workedMins = ChronoUnit.MINUTES.between(a.getCheckInTime(), a.getCheckOutTime());
@@ -312,9 +313,9 @@ public class AttendanceService {
         DateTimeFormatter hhmm = DateTimeFormatter.ofPattern("HH:mm");
         return AdminAttendanceSummary.EmployeeAttendanceRow.builder()
                 .id(a.getId().toString())
-                .employeeId(emp.getId().toString())
-                .firstNameAr(emp.getFirstNameAr())
-                .lastNameAr(emp.getLastNameAr())
+                .employeeId(employee.getId().toString())
+                .firstNameAr(employee.getFirstNameAr())
+                .lastNameAr(employee.getLastNameAr())
                 .departmentNameAr(dept != null ? dept.getNameAr() : "—")
                 .departmentNameEn(dept != null ? dept.getNameEn() : "—")
                 .status(a.getStatus().name())
@@ -330,11 +331,11 @@ public class AttendanceService {
     // ── Util ─────────────────────────────────────────────────────────────────
 
     private Employee findActive(String nationalId) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
-        if (emp.getStatus() != Employee.Status.ACTIVE) {
+        if (employee.getStatus() != Employee.Status.ACTIVE) {
             throw new IllegalStateException("Account is not active");
         }
-        return emp;
+        return employee;
     }
 }

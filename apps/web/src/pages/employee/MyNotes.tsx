@@ -1,25 +1,26 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { StickyNote } from 'lucide-react';
-import { adminApi, type EmployeeNoteDto } from '@/services/api';
-import { loadSession } from '@/services/auth';
-import { queryKeys } from '@/services/queryKeys';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { StickyNote } from "lucide-react";
+import { adminApi, type EmployeeNoteDto } from "@/services/api";
+import { loadSession } from "@/services/auth";
+import { queryKeys } from "@/services/queryKeys";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 
-const categoryLabels: Record<EmployeeNoteDto['category'], string> = {
-  GENERAL: 'ملاحظة عامة',
-  PERFORMANCE: 'الأداء',
-  CONDUCT: 'السلوك',
-  COMMENDATION: 'إشادة',
+const categoryLabels: Record<EmployeeNoteDto["category"], string> = {
+  GENERAL: "ملاحظة عامة",
+  PERFORMANCE: "الأداء",
+  CONDUCT: "السلوك",
+  COMMENDATION: "إشادة",
 };
 
 export const MyNotes: React.FC = () => {
   const session = loadSession();
+  // Load saved data. The query also tells the screen when it is loading or has failed.
   const { data: notes, isLoading } = useQuery({
-    queryKey: queryKeys.admin.employeeNotes(session?.employeeId || ''),
+    queryKey: queryKeys.admin.employeeNotes(session?.employeeId || ""),
     queryFn: () => adminApi.listEmployeeNotes(session!.employeeId),
     enabled: !!session,
   });
@@ -39,13 +40,17 @@ export const MyNotes: React.FC = () => {
             <Card key={note.id} className="border-border bg-card">
               <CardContent className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant="outline">{categoryLabels[note.category]}</Badge>
+                  <Badge variant="outline">
+                    {categoryLabels[note.category]}
+                  </Badge>
                   <time className="text-xs text-muted-foreground" dir="ltr">
-                    {new Date(note.createdAt).toLocaleString('ar-SA')}
+                    {new Date(note.createdAt).toLocaleString("ar-SA")}
                   </time>
                 </div>
                 <p className="whitespace-pre-wrap leading-7">{note.note}</p>
-                <p className="text-xs text-muted-foreground">أضيفت بواسطة: {note.authorNameAr}</p>
+                <p className="text-xs text-muted-foreground">
+                  أضيفت بواسطة: {note.authorNameAr}
+                </p>
               </CardContent>
             </Card>
           ))}

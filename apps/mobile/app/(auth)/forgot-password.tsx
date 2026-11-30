@@ -1,33 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Alert, KeyboardAvoidingView, Platform, ScrollView, StatusBar,
-} from 'react-native';
-import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import { authApi, ApiError } from '@/services/api';
-import colors from '@/constants/colors';
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+} from "react-native";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import { authApi } from "@/services/api";
+import colors from "@/constants/colors";
 
 const { light, government } = colors;
 
 const GREEN_DARK = government.navyDark;
-const GREEN_MID  = government.navy;
-const GOLD       = government.gold;
-const CREAM      = light.background;
-const WHITE      = light.card;
-const TEXT       = light.text;
-const MUTED      = light.mutedForeground;
-const BORDER     = light.border;
+const GREEN_MID = government.navy;
+const GOLD = government.gold;
+const CREAM = light.background;
+const WHITE = light.card;
+const TEXT = light.text;
+const MUTED = light.mutedForeground;
+const BORDER = light.border;
 
 export default function ForgotPasswordScreen() {
-  const [nationalId, setNationalId] = useState('');
-  const [loading,    setLoading]    = useState(false);
-  const [sent,       setSent]       = useState(false);
+  // Keep the values this screen needs to remember, such as form input.
+  const [nationalId, setNationalId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const valid = nationalId.trim().length === 10;
 
   const handleSubmit = async () => {
-    if (!valid) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); return; }
+    if (!valid) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
     setLoading(true);
     try {
       await authApi.forgotPassword(nationalId.trim());
@@ -52,17 +63,22 @@ export default function ForgotPasswordScreen() {
           </View>
           <Text style={styles.cardTitle}>Reset Code Sent</Text>
           <Text style={styles.cardBody}>
-            If an active account exists for that ID, a reset code has been generated.{'\n\n'}
-            Please contact your IT administrator or HR department to obtain the code, then tap below to continue.
+            If an active account exists for that ID, a reset code has been
+            generated.{"\n\n"}
+            Please contact your IT administrator or HR department to obtain the
+            code, then tap below to continue.
           </Text>
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => router.push('/(auth)/reset-password')}
+            onPress={() => router.push("/(auth)/reset-password")}
             testID="btn-enter-reset-code"
           >
             <Text style={styles.primaryBtnText}>Enter Reset Code</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.back()} style={styles.linkBtn}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.linkBtn}
+          >
             <Text style={styles.linkText}>Back to Sign In</Text>
           </TouchableOpacity>
         </View>
@@ -73,17 +89,21 @@ export default function ForgotPasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <StatusBar barStyle="dark-content" backgroundColor={CREAM} />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
           <View style={styles.iconCircle}>
             <Text style={styles.iconEmoji}>🔑</Text>
           </View>
           <Text style={styles.cardTitle}>Forgot Password</Text>
           <Text style={styles.cardBody}>
-            Enter your National ID. Your IT administrator can then provide you with a reset code.
+            Enter your National ID. Your IT administrator can then provide you
+            with a reset code.
           </Text>
 
           <View style={styles.field}>
@@ -103,17 +123,23 @@ export default function ForgotPasswordScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.primaryBtn, (!valid || loading) && styles.disabledBtn]}
+            style={[
+              styles.primaryBtn,
+              (!valid || loading) && styles.disabledBtn,
+            ]}
             onPress={handleSubmit}
             disabled={!valid || loading}
             testID="btn-submit"
           >
             <Text style={styles.primaryBtnText}>
-              {loading ? 'Sending…' : 'Request Reset Code'}
+              {loading ? "Sending…" : "Request Reset Code"}
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.back()} style={styles.linkBtn}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.linkBtn}
+          >
             <Text style={styles.linkText}>Back to Sign In</Text>
           </TouchableOpacity>
         </View>
@@ -123,36 +149,53 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  root:         { flex: 1, backgroundColor: CREAM },
-  scroll:       { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  card:         {
+  root: { flex: 1, backgroundColor: CREAM },
+  scroll: { flexGrow: 1, justifyContent: "center", padding: 24 },
+  card: {
     backgroundColor: WHITE,
     borderRadius: 18,
     padding: 28,
-    alignItems: 'center',
+    alignItems: "center",
     borderWidth: 1,
     borderColor: BORDER,
     shadowColor: GREEN_DARK,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 4,
   },
-  iconCircle:   {
+  iconCircle: {
     width: 72,
     height: 72,
     borderRadius: 99,
     backgroundColor: GREEN_MID,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 20,
   },
-  iconEmoji:    { fontSize: 32 },
-  cardTitle:    { fontSize: 22, fontFamily: 'Inter_700Bold', color: TEXT, marginBottom: 10, textAlign: 'center' },
-  cardBody:     { fontSize: 15, color: MUTED, lineHeight: 22, textAlign: 'center', marginBottom: 24 },
-  field:        { width: '100%', marginBottom: 16 },
-  label:        { fontSize: 13, color: TEXT, fontFamily: 'Inter_600SemiBold', marginBottom: 6 },
-  input:        {
+  iconEmoji: { fontSize: 32 },
+  cardTitle: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    color: TEXT,
+    marginBottom: 10,
+    textAlign: "center",
+  },
+  cardBody: {
+    fontSize: 15,
+    color: MUTED,
+    lineHeight: 22,
+    textAlign: "center",
+    marginBottom: 24,
+  },
+  field: { width: "100%", marginBottom: 16 },
+  label: {
+    fontSize: 13,
+    color: TEXT,
+    fontFamily: "Inter_600SemiBold",
+    marginBottom: 6,
+  },
+  input: {
     borderWidth: 1.5,
     borderColor: BORDER,
     borderRadius: 12,
@@ -162,21 +205,25 @@ const styles = StyleSheet.create({
     color: TEXT,
     backgroundColor: WHITE,
   },
-  primaryBtn:   {
-    width: '100%',
+  primaryBtn: {
+    width: "100%",
     backgroundColor: GREEN_MID,
     borderRadius: 14,
     paddingVertical: 16,
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: 8,
     shadowColor: GREEN_DARK,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 4,
   },
-  primaryBtnText: { color: WHITE, fontSize: 16, fontFamily: 'Inter_600SemiBold' },
-  disabledBtn:  { opacity: 0.5 },
-  linkBtn:      { marginTop: 16, padding: 8 },
-  linkText:     { color: GOLD, fontSize: 14, fontFamily: 'Inter_500Medium' },
+  primaryBtnText: {
+    color: WHITE,
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+  },
+  disabledBtn: { opacity: 0.5 },
+  linkBtn: { marginTop: 16, padding: 8 },
+  linkText: { color: GOLD, fontSize: 14, fontFamily: "Inter_500Medium" },
 });

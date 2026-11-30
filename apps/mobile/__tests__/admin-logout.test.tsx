@@ -192,3 +192,27 @@ describe('AdminPendingScreen — Sign Out', () => {
     });
   });
 });
+
+
+describe('AdminPendingScreen — department approval', () => {
+  it('requires a department and sends its ID with the employee ID', async () => {
+    jest.clearAllMocks();
+    mockLoadSession.mockResolvedValue(SESSION);
+    mockApprove.mockResolvedValue({ success: true });
+    const { useQuery } = require('@tanstack/react-query');
+    useQuery.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
+      data: queryKey[1] === 'pending'
+        ? { data: { content: [{ id: 'employee-1', firstNameAr: 'Test', lastNameAr: 'Employee' }] } }
+        : { data: [{ id: 'department-1', nameAr: 'القسم', nameEn: 'Department', isActive: true }] },
+      isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
+    }));
+    const screen = render(<AdminPendingScreen />);
+    await act(async () => fireEvent.press(screen.getByTestId('approve-employee-1')));
+    await act(async () => fireEvent.press(screen.getByTestId('confirm-account-approval')));
+    expect(mockApprove).not.toHaveBeenCalled();
+    await act(async () => fireEvent.press(screen.getByRole('radio')));
+    await act(async () => fireEvent.press(screen.getByTestId('confirm-account-approval')));
+    expect(mockApprove).toHaveBeenCalledWith('employee-1', 'department-1');
+    cleanup();
+  });
+});

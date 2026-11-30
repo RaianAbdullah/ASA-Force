@@ -53,6 +53,7 @@ public class RefreshTokenService {
     @Transactional
     public String createForEmployee(Employee employee, String deviceInfo) {
         String rawToken = generateRaw();
+        // Save a hash instead of the usable token. The client receives the original token.
         String hash     = sha256Hex(rawToken);
         UUID   family   = UUID.randomUUID();
 
@@ -78,9 +79,12 @@ public class RefreshTokenService {
      * Returns a RotationResult with the new raw token and associated Employee on success.
      * Throws on any failure (expired, revoked, reuse detected, not found).
      */
+    // Keep the revocation saved if an old token is reused and this method throws an error.
     @Transactional(noRollbackFor = SecurityException.class)
     public RotationResult rotate(String rawToken) {
-        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) throw new SecurityException("Invalid refresh token");
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) {
+            throw new SecurityException("Invalid refresh token");
+        }
         String hash = sha256Hex(rawToken);
 
         RefreshTokenSession session = refreshRepo.findByTokenHash(hash)
@@ -92,7 +96,7 @@ public class RefreshTokenService {
         // ── Reuse detection ──────────────────────────────────────────────────
         if (session.isRevoked()) {
             // A previously revoked token was used again — compromise assumed.
-            // Revoke the entire family to force all devices to re-authenticate.
+            // Revoke this login chain. Other independent logins have different families.
             int revoked = refreshRepo.revokeFamily(session.getTokenFamily(), OffsetDateTime.now());
             session.setReuseDetected(true);
             refreshRepo.save(session);
@@ -135,16 +139,20 @@ public class RefreshTokenService {
     /** Revoke a specific refresh token (called on logout). */
     @Transactional
     public void revokeToken(String rawToken) {
-        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) throw new SecurityException("Invalid refresh token");
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) {
+            throw new SecurityException("Invalid refresh token");
+        }
         String hash = sha256Hex(rawToken);
         Optional<RefreshTokenSession> session = refreshRepo.findByTokenHash(hash);
-        session.ifPresent(s -> {
-            if (!s.isRevoked()) {
-                s.setRevokedAt(OffsetDateTime.now());
-                refreshRepo.save(s);
-                log.debug("[REFRESH] Token revoked employee={}", s.getEmployee().getId());
-            }
-        });
+        if (session.isEmpty()) {
+            return;
+        }
+        RefreshTokenSession storedSession = session.get();
+        if (!storedSession.isRevoked()) {
+            storedSession.setRevokedAt(OffsetDateTime.now());
+            refreshRepo.save(storedSession);
+            log.debug("[REFRESH] Token revoked employee={}", storedSession.getEmployee().getId());
+        }
     }
 
     /** Revoke ALL refresh tokens for an employee (logout-all / password change / suspension). */

@@ -50,7 +50,7 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public Page<PendingEmployeeDto> listPending(int page, int size, String adminNationalId,
-                                                HttpServletRequest httpReq) {
+                                                HttpServletRequest httpRequest) {
         Employee admin = employeeRepository.findByNationalId(adminNationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Approver not found"));
 
@@ -61,7 +61,7 @@ public class AdminService {
         }
 
         auditService.log(AuditService.ADMIN_PENDING_VIEW, admin,
-                Map.of("page", page, "size", size), httpReq);
+                Map.of("page", page, "size", size), httpRequest);
 
         return employeeRepository
                 .findByStatus(Status.PENDING_APPROVAL,
@@ -75,41 +75,43 @@ public class AdminService {
     public Map<String, Object> approve(UUID employeeId,
                                        ApproveRegistrationRequest approvalRequest,
                                        String adminNationalId,
-                                       HttpServletRequest httpReq) {
+                                       HttpServletRequest httpRequest) {
         Employee admin = employeeRepository.findByNationalId(adminNationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Admin not found"));
-        Employee emp   = employeeRepository.findById(employeeId)
+        Employee employee   = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
-        if (emp.getStatus() != Status.PENDING_APPROVAL) {
+        if (employee.getStatus() != Status.PENDING_APPROVAL) {
             throw new IllegalStateException(
-                    "Employee is not in PENDING_APPROVAL status (current: " + emp.getStatus() + ")");
+                    "Employee is not in PENDING_APPROVAL status (current: " + employee.getStatus() + ")");
         }
 
+        // Approval requires a real, active department from the database.
         Department department = departmentRepository
                 .findById(approvalRequest.getDepartmentId())
                 .filter(Department::getIsActive)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "An active department is required before approval"));
 
-        emp.setDepartment(department);
-        emp.setStatus(Status.ACTIVE);
-        emp.setReviewedBy(admin.getId());
-        emp.setReviewedAt(OffsetDateTime.now());
-        employeeRepository.save(emp);
+        // Save both the decision and who made it, so the approval can be traced later.
+        employee.setDepartment(department);
+        employee.setStatus(Status.ACTIVE);
+        employee.setReviewedBy(admin.getId());
+        employee.setReviewedAt(OffsetDateTime.now());
+        employeeRepository.save(employee);
 
-        auditService.log(AuditService.ADMIN_APPROVE, admin, "EMPLOYEE", emp.getId(),
-                Map.of("employeeName", emp.getFirstNameAr() + " " + emp.getLastNameAr(),
+        auditService.log(AuditService.ADMIN_APPROVE, admin, "EMPLOYEE", employee.getId(),
+                Map.of("employeeName", employee.getFirstNameAr() + " " + employee.getLastNameAr(),
                         "departmentId", department.getId().toString(),
                         "departmentName", department.getNameEn(),
                         "newStatus", "ACTIVE"),
-                httpReq);
+                httpRequest);
 
         log.info("[ADMIN] {} approved employee {}", adminNationalId, employeeId);
 
         // Notify the employee — non-fatal: a push failure must never roll back the approval
         try {
-            List<String> tokens = pushTokenRepository.findTokensByEmployeeId(emp.getId());
+            List<String> tokens = pushTokenRepository.findTokensByEmployeeId(employee.getId());
             pushService.sendToTokens(tokens,
                     "تمت الموافقة على حسابك — Account Approved",
                     "Your account has been approved. You can now sign in to ASA-Force.",
@@ -124,42 +126,42 @@ public class AdminService {
                 "departmentId", department.getId().toString(),
                 "departmentName", department.getNameAr(),
                 "approvedBy", adminNationalId,
-                "approvedAt", emp.getReviewedAt().toString());
+                "approvedAt", employee.getReviewedAt().toString());
     }
 
     // ── Reject ───────────────────────────────────────────────────────────────
 
     @Transactional
     public Map<String, Object> reject(UUID employeeId, String adminNationalId,
-                                      AdminActionRequest req, HttpServletRequest httpReq) {
+                                      AdminActionRequest req, HttpServletRequest httpRequest) {
         Employee admin = employeeRepository.findByNationalId(adminNationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Admin not found"));
-        Employee emp   = employeeRepository.findById(employeeId)
+        Employee employee   = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
-        if (emp.getStatus() != Status.PENDING_APPROVAL) {
+        if (employee.getStatus() != Status.PENDING_APPROVAL) {
             throw new IllegalStateException(
-                    "Employee is not in PENDING_APPROVAL status (current: " + emp.getStatus() + ")");
+                    "Employee is not in PENDING_APPROVAL status (current: " + employee.getStatus() + ")");
         }
 
         String reason = req.getReason() != null ? req.getReason() : "No reason provided";
-        emp.setStatus(Status.REJECTED);
-        emp.setRejectionReason(reason);
-        emp.setReviewedBy(admin.getId());
-        emp.setReviewedAt(OffsetDateTime.now());
-        employeeRepository.save(emp);
+        employee.setStatus(Status.REJECTED);
+        employee.setRejectionReason(reason);
+        employee.setReviewedBy(admin.getId());
+        employee.setReviewedAt(OffsetDateTime.now());
+        employeeRepository.save(employee);
 
-        auditService.log(AuditService.ADMIN_REJECT, admin, "EMPLOYEE", emp.getId(),
-                Map.of("employeeName", emp.getFirstNameAr() + " " + emp.getLastNameAr(),
+        auditService.log(AuditService.ADMIN_REJECT, admin, "EMPLOYEE", employee.getId(),
+                Map.of("employeeName", employee.getFirstNameAr() + " " + employee.getLastNameAr(),
                         "reason", reason,
                         "newStatus", "REJECTED"),
-                httpReq);
+                httpRequest);
 
         log.info("[ADMIN] {} rejected employee {} — reason: {}", adminNationalId, employeeId, reason);
 
         // Notify the employee — non-fatal: a push failure must never roll back the rejection
         try {
-            List<String> tokens = pushTokenRepository.findTokensByEmployeeId(emp.getId());
+            List<String> tokens = pushTokenRepository.findTokensByEmployeeId(employee.getId());
             pushService.sendToTokens(tokens,
                     "تم رفض طلبك — Registration Rejected",
                     "Your registration request was not approved. Please contact HR for details.",
@@ -172,22 +174,22 @@ public class AdminService {
         return Map.of("employeeId", employeeId.toString(),
                 "newStatus", "REJECTED",
                 "rejectedBy", adminNationalId,
-                "rejectedAt", emp.getReviewedAt().toString());
+                "rejectedAt", employee.getReviewedAt().toString());
     }
 
     // ── DTO mapping ──────────────────────────────────────────────────────────
 
-    private PendingEmployeeDto toDto(Employee emp) {
+    private PendingEmployeeDto toDto(Employee employee) {
         return PendingEmployeeDto.builder()
-                .id(emp.getId().toString())
-                .nationalId(maskId(emp.getNationalId()))
-                .firstNameAr(emp.getFirstNameAr())
-                .middleNameAr(emp.getMiddleNameAr())
-                .lastNameAr(emp.getLastNameAr())
-                .maskedPhone(maskPhone(emp.getPhoneNumber()))
-                .status(emp.getStatus().name())
-                .registeredAt(emp.getCreatedAt())
-                .otpVerifiedAt(emp.getUpdatedAt())
+                .id(employee.getId().toString())
+                .nationalId(maskId(employee.getNationalId()))
+                .firstNameAr(employee.getFirstNameAr())
+                .middleNameAr(employee.getMiddleNameAr())
+                .lastNameAr(employee.getLastNameAr())
+                .maskedPhone(maskPhone(employee.getPhoneNumber()))
+                .status(employee.getStatus().name())
+                .registeredAt(employee.getCreatedAt())
+                .otpVerifiedAt(employee.getUpdatedAt())
                 .build();
     }
 
@@ -196,7 +198,7 @@ public class AdminService {
     @Transactional
     public CreateEmployeeResponse createEmployee(CreateEmployeeRequest req,
                                                  String adminNationalId,
-                                                 HttpServletRequest httpReq) {
+                                                 HttpServletRequest httpRequest) {
         if (employeeRepository.existsByNationalId(req.getNationalId())) {
             throw new IllegalArgumentException("National ID already registered");
         }
@@ -223,7 +225,7 @@ public class AdminService {
         // Generate an unpredictable one-time password; never derive credentials from identity data.
         String tempPassword = generateTemporaryPassword();
 
-        Employee emp = Employee.builder()
+        Employee employee = Employee.builder()
                 .nationalId(req.getNationalId())
                 .fullNameEn(req.getFullNameEn())
                 .firstNameAr(req.getFirstNameAr())
@@ -238,23 +240,23 @@ public class AdminService {
                 .mustChangePassword(true)
                 .build();
 
-        emp = employeeRepository.save(emp);
+        employee = employeeRepository.save(employee);
 
         Employee admin = employeeRepository.findByNationalId(adminNationalId).orElse(null);
-        auditService.log(AuditService.ADMIN_APPROVE, admin, "EMPLOYEE", emp.getId(),
+        auditService.log(AuditService.ADMIN_APPROVE, admin, "EMPLOYEE", employee.getId(),
                 Map.of("action", "admin_created",
-                       "employeeName", fullNameAr(emp),
+                       "employeeName", fullNameAr(employee),
                        "role", role.name()),
-                httpReq);
+                httpRequest);
 
-        log.info("[ADMIN] {} created employee {} ({})", adminNationalId, emp.getId(), role);
+        log.info("[ADMIN] {} created employee {} ({})", adminNationalId, employee.getId(), role);
 
         return CreateEmployeeResponse.builder()
-                .employeeId(emp.getId().toString())
-                .nationalId(emp.getNationalId())
-                .firstNameAr(emp.getFirstNameAr())
-                .middleNameAr(emp.getMiddleNameAr())
-                .lastNameAr(emp.getLastNameAr())
+                .employeeId(employee.getId().toString())
+                .nationalId(employee.getNationalId())
+                .firstNameAr(employee.getFirstNameAr())
+                .middleNameAr(employee.getMiddleNameAr())
+                .lastNameAr(employee.getLastNameAr())
                 .role(role.name())
                 .departmentNameAr(dept != null ? dept.getNameAr() : null)
                 .tempPassword(tempPassword)
@@ -326,12 +328,12 @@ public class AdminService {
     // ── Update employee (role, status, details, vacation days) ───────────────
 
     /** Builds the full Arabic display name, including middle name when present. */
-    private static String fullNameAr(Employee emp) {
-        String mid = emp.getMiddleNameAr();
+    private static String fullNameAr(Employee employee) {
+        String mid = employee.getMiddleNameAr();
         if (mid != null && !mid.isBlank()) {
-            return emp.getFirstNameAr() + " " + mid.trim() + " " + emp.getLastNameAr();
+            return employee.getFirstNameAr() + " " + mid.trim() + " " + employee.getLastNameAr();
         }
-        return emp.getFirstNameAr() + " " + emp.getLastNameAr();
+        return employee.getFirstNameAr() + " " + employee.getLastNameAr();
     }
 
     /** Role priority used to elect the primary role from a multi-role set. */
@@ -351,24 +353,24 @@ public class AdminService {
 
     @Transactional
     public EmployeeSummaryDto updateEmployee(UUID employeeId, UpdateEmployeeRequest req, String actorId) {
-        Employee emp = employeeRepository.findById(employeeId)
+        Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         Employee actor=employeeRepository.findByNationalId(actorId).orElseThrow();
         boolean systemAdmin=actor.getRole()==Employee.Role.SYSTEM_ADMIN || actor.getRoles().contains(Employee.Role.SYSTEM_ADMIN);
         boolean requestsAdmin="SYSTEM_ADMIN".equals(req.getRole()) || (req.getRoles()!=null && req.getRoles().contains("SYSTEM_ADMIN"));
-        if (!systemAdmin && (emp.getRole()==Employee.Role.SYSTEM_ADMIN || emp.getRoles().contains(Employee.Role.SYSTEM_ADMIN) || requestsAdmin))
+        if (!systemAdmin && (employee.getRole()==Employee.Role.SYSTEM_ADMIN || employee.getRoles().contains(Employee.Role.SYSTEM_ADMIN) || requestsAdmin))
             throw new SecurityException("Only system administrators can manage system administrator accounts");
-        if (actor.getId().equals(emp.getId()) && (req.getRole()!=null || req.getRoles()!=null || req.getStatus()!=null))
+        if (actor.getId().equals(employee.getId()) && (req.getRole()!=null || req.getRoles()!=null || req.getStatus()!=null))
             throw new IllegalArgumentException("Use another administrator to change your own privileges or account status");
 
-        if (req.getFullNameEn() != null) emp.setFullNameEn(req.getFullNameEn().trim());
-        if (req.getFirstNameAr()   != null) emp.setFirstNameAr(req.getFirstNameAr());
+        if (req.getFullNameEn() != null) employee.setFullNameEn(req.getFullNameEn().trim());
+        if (req.getFirstNameAr()   != null) employee.setFirstNameAr(req.getFirstNameAr());
         // Allow explicitly clearing middle name by sending empty string
-        if (req.getMiddleNameAr()  != null) emp.setMiddleNameAr(req.getMiddleNameAr().isBlank() ? null : req.getMiddleNameAr().trim());
-        if (req.getLastNameAr()    != null) emp.setLastNameAr(req.getLastNameAr());
-        if (req.getPhoneNumber()   != null) emp.setPhoneNumber(req.getPhoneNumber());
-        if (req.getVacationDaysPerYear() != null) emp.setVacationDaysPerYear(req.getVacationDaysPerYear());
+        if (req.getMiddleNameAr()  != null) employee.setMiddleNameAr(req.getMiddleNameAr().isBlank() ? null : req.getMiddleNameAr().trim());
+        if (req.getLastNameAr()    != null) employee.setLastNameAr(req.getLastNameAr());
+        if (req.getPhoneNumber()   != null) employee.setPhoneNumber(req.getPhoneNumber());
+        if (req.getVacationDaysPerYear() != null) employee.setVacationDaysPerYear(req.getVacationDaysPerYear());
 
         if (req.getRoles() != null && !req.getRoles().isEmpty()) {
             // Multi-role update — replace the roles set and elect a primary role.
@@ -377,48 +379,48 @@ public class AdminService {
                 try { newRoles.add(Employee.Role.valueOf(r)); }
                 catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Invalid role: " + r); }
             }
-            emp.getRoles().clear();
-            emp.getRoles().addAll(newRoles);
-            emp.setRole(highestRole(newRoles));
+            employee.getRoles().clear();
+            employee.getRoles().addAll(newRoles);
+            employee.setRole(highestRole(newRoles));
         } else if (req.getRole() != null) {
             // Single-role fallback — replaces with exactly one role.
             try {
                 Employee.Role r = Employee.Role.valueOf(req.getRole());
-                emp.getRoles().clear();
-                emp.getRoles().add(r);
-                emp.setRole(r);
+                employee.getRoles().clear();
+                employee.getRoles().add(r);
+                employee.setRole(r);
             } catch (IllegalArgumentException ex) {
                 throw new IllegalArgumentException("Invalid role: " + req.getRole());
             }
         }
 
         if (req.getStatus() != null) {
-            try { emp.setStatus(Employee.Status.valueOf(req.getStatus())); }
+            try { employee.setStatus(Employee.Status.valueOf(req.getStatus())); }
             catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Invalid status: " + req.getStatus()); }
         }
         if (req.getDepartmentId() != null) {
             Department dept = departmentRepository.findById(req.getDepartmentId())
                     .orElseThrow(() -> new IllegalArgumentException("Department not found"));
-            emp.setDepartment(dept);
+            employee.setDepartment(dept);
         }
 
-        emp = employeeRepository.save(emp);
+        employee = employeeRepository.save(employee);
 
         return EmployeeSummaryDto.builder()
-                .fullNameEn(emp.getFullNameEn())
-                .departmentNameEn(emp.getDepartment() != null ? emp.getDepartment().getNameEn() : null)
-                .id(emp.getId())
-                .nationalId(emp.getNationalId())
-                .firstNameAr(emp.getFirstNameAr())
-                .middleNameAr(emp.getMiddleNameAr())
-                .lastNameAr(emp.getLastNameAr())
-                .departmentId(emp.getDepartment() != null ? emp.getDepartment().getId() : null)
-                .departmentNameAr(emp.getDepartment() != null ? emp.getDepartment().getNameAr() : null)
-                .role(emp.getRole().name())
-                .roles(emp.getRoles().stream().map(Employee.Role::name).toList())
-                .status(emp.getStatus().name())
-                .maskedPhone(maskPhone(emp.getPhoneNumber()))
-                .vacationDaysPerYear(emp.getVacationDaysPerYear())
+                .fullNameEn(employee.getFullNameEn())
+                .departmentNameEn(employee.getDepartment() != null ? employee.getDepartment().getNameEn() : null)
+                .id(employee.getId())
+                .nationalId(employee.getNationalId())
+                .firstNameAr(employee.getFirstNameAr())
+                .middleNameAr(employee.getMiddleNameAr())
+                .lastNameAr(employee.getLastNameAr())
+                .departmentId(employee.getDepartment() != null ? employee.getDepartment().getId() : null)
+                .departmentNameAr(employee.getDepartment() != null ? employee.getDepartment().getNameAr() : null)
+                .role(employee.getRole().name())
+                .roles(employee.getRoles().stream().map(Employee.Role::name).toList())
+                .status(employee.getStatus().name())
+                .maskedPhone(maskPhone(employee.getPhoneNumber()))
+                .vacationDaysPerYear(employee.getVacationDaysPerYear())
                 .build();
     }
 
@@ -426,18 +428,18 @@ public class AdminService {
 
     @Transactional
     public Map<String, Object> deleteEmployee(UUID employeeId, String adminNationalId) {
-        Employee emp = employeeRepository.findById(employeeId)
+        Employee employee = employeeRepository.findById(employeeId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         // Prevent self-deletion
         Employee admin = employeeRepository.findByNationalId(adminNationalId)
                 .orElseThrow(() -> new IllegalStateException("Admin account not found"));
-        if (admin.getId().equals(emp.getId())) {
+        if (admin.getId().equals(employee.getId())) {
             throw new IllegalStateException("You cannot delete your own account.");
         }
 
-        String name = emp.getFirstNameAr() + " " + emp.getLastNameAr();
-        employeeRepository.delete(emp);
+        String name = employee.getFirstNameAr() + " " + employee.getLastNameAr();
+        employeeRepository.delete(employee);
         log.info("[ADMIN] Employee deleted: {} by admin {}", name, adminNationalId);
 
         return Map.of("message", "تم حذف الموظف بنجاح", "deletedName", name);

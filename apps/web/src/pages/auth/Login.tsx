@@ -1,23 +1,31 @@
-import React, { useState } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useLocation } from 'wouter';
-import { authApi } from '@/services/api';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useMutation } from '@tanstack/react-query';
-import { Loader2, ArrowRight } from 'lucide-react';
-import { Link } from 'wouter';
+import React, { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLocation } from "wouter";
+import { authApi } from "@/services/api";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { Link } from "wouter";
 
 export const Login: React.FC = () => {
-  const [nationalId, setNationalId] = useState('');
-  const [password, setPassword] = useState('');
+  // Keep the values this screen needs to remember, such as form input.
+  const [nationalId, setNationalId] = useState("");
+  const [password, setPassword] = useState("");
   const { login } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  // Send a change to the server, then handle success or show an error.
   const loginMutation = useMutation({
     mutationFn: () => authApi.login(nationalId, password),
     onSuccess: (data) => {
@@ -29,30 +37,34 @@ export const Login: React.FC = () => {
         roles,
         nameAr: data.nameAr,
         employeeId: data.employeeId,
-        departmentNameAr: data.departmentNameAr
+        departmentNameAr: data.departmentNameAr,
       });
-      
+
       if (data.mustChangePassword) {
-        setLocation('/change-password');
-      } else if (roles.includes('SYSTEM_ADMIN')) {
-        setLocation('/admin');
+        setLocation("/change-password");
+      } else if (roles.includes("SYSTEM_ADMIN")) {
+        setLocation("/admin");
       } else {
-        setLocation('/');
+        setLocation("/");
       }
     },
     onError: (error: any) => {
       toast({
-        title: 'فشل تسجيل الدخول',
-        description: error.message || 'رقم الهوية أو كلمة المرور غير صحيحة',
-        variant: 'destructive'
+        title: "فشل تسجيل الدخول",
+        description: error.message || "رقم الهوية أو كلمة المرور غير صحيحة",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nationalId || !password) {
-      toast({ title: 'خطأ', description: 'يرجى إدخال جميع الحقول المطلوبة', variant: 'destructive' });
+      toast({
+        title: "خطأ",
+        description: "يرجى إدخال جميع الحقول المطلوبة",
+        variant: "destructive",
+      });
       return;
     }
     loginMutation.mutate();
@@ -76,17 +88,21 @@ export const Login: React.FC = () => {
 
         <Card className="border-border bg-card/60 backdrop-blur-xl shadow-2xl">
           <CardHeader className="space-y-2 text-center pb-8">
-            <CardTitle className="text-2xl font-bold tracking-tight">تسجيل الدخول</CardTitle>
-            <CardDescription>أدخل بيانات الاعتماد الخاصة بك للوصول إلى النظام</CardDescription>
+            <CardTitle className="text-2xl font-bold tracking-tight">
+              تسجيل الدخول
+            </CardTitle>
+            <CardDescription>
+              أدخل بيانات الاعتماد الخاصة بك للوصول إلى النظام
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="nationalId">رقم الهوية الوطنية</Label>
-                  <Input 
-                    id="nationalId" 
-                    placeholder="أدخل رقم الهوية" 
+                  <Input
+                    id="nationalId"
+                    placeholder="أدخل رقم الهوية"
                     value={nationalId}
                     onChange={(e) => setNationalId(e.target.value)}
                     dir="ltr"
@@ -97,14 +113,17 @@ export const Login: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password">كلمة المرور</Label>
-                    <Link href="/forgot-password" className="text-xs text-primary hover:text-primary/80 transition-colors">
+                    <Link
+                      href="/forgot-password"
+                      className="text-xs text-primary hover:text-primary/80 transition-colors"
+                    >
                       نسيت كلمة المرور؟
                     </Link>
                   </div>
-                  <Input 
-                    id="password" 
-                    type="password" 
-                    placeholder="••••••••" 
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     dir="ltr"
@@ -113,20 +132,27 @@ export const Login: React.FC = () => {
                   />
                 </div>
               </div>
-              
-              <Button 
-                type="submit" 
-                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]" 
+
+              <Button
+                type="submit"
+                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]"
                 disabled={loginMutation.isPending}
                 data-testid="button-login"
               >
-                {loginMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : 'تسجيل الدخول'}
+                {loginMutation.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  "تسجيل الدخول"
+                )}
               </Button>
             </form>
 
             <div className="mt-6 text-center text-sm text-muted-foreground">
-              ليس لديك حساب؟{' '}
-              <Link href="/register" className="text-primary hover:text-primary/80 font-medium transition-colors">
+              ليس لديك حساب؟{" "}
+              <Link
+                href="/register"
+                className="text-primary hover:text-primary/80 font-medium transition-colors"
+              >
                 إنشاء حساب جديد
               </Link>
             </div>

@@ -1,8 +1,8 @@
-import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Link } from 'wouter';
-import { Button } from '@/components/ui/button';
-import { Clock } from 'lucide-react';
+import React from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Clock } from "lucide-react";
 
 export const WaitingApproval: React.FC = () => {
   return (
@@ -19,17 +19,23 @@ export const WaitingApproval: React.FC = () => {
                 <Clock className="h-10 w-10 text-[#C9963F] animate-pulse" />
               </div>
             </div>
-            
+
             <div className="space-y-2">
-              <h3 className="text-2xl font-bold text-foreground tracking-tight">في انتظار الموافقة</h3>
+              <h3 className="text-2xl font-bold text-foreground tracking-tight">
+                في انتظار الموافقة
+              </h3>
               <p className="text-muted-foreground text-sm leading-relaxed max-w-xs mx-auto">
-                لقد تم استلام طلب التسجيل الخاص بك وهو الآن قيد المراجعة من قبل الإدارة. ستتمكن من تسجيل الدخول بمجرد الموافقة على حسابك.
+                لقد تم استلام طلب التسجيل الخاص بك وهو الآن قيد المراجعة من قبل
+                الإدارة. ستتمكن من تسجيل الدخول بمجرد الموافقة على حسابك.
               </p>
             </div>
-            
+
             <div className="pt-4 border-t border-border">
               <Link href="/login">
-                <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground">
+                <Button
+                  variant="ghost"
+                  className="w-full text-muted-foreground hover:text-foreground"
+                >
                   العودة لتسجيل الدخول
                 </Button>
               </Link>

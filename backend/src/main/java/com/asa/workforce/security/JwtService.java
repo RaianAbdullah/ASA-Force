@@ -87,12 +87,17 @@ public class JwtService {
 
     public String generateToken(Employee employee) {
         Instant now = Instant.now();
+        // A password change makes older access tokens unusable in JwtAuthFilter.
+        long credentialVersion = 0;
+        if (employee.getPasswordChangedAt() != null) {
+            credentialVersion = employee.getPasswordChangedAt().toInstant().toEpochMilli();
+        }
         return Jwts.builder()
                 .issuer(ISSUER)
                 .subject(employee.getNationalId())
                 .id(UUID.randomUUID().toString())          // jti — used for revocation
                 .claim("employeeId", employee.getId().toString())
-                .claim("credentialVersion", employee.getPasswordChangedAt() == null ? 0L : employee.getPasswordChangedAt().toInstant().toEpochMilli())
+                .claim("credentialVersion", credentialVersion)
                 .claim("role",       employee.getRole().name())
                 .claim("name",       employee.getFirstNameAr() + " " + employee.getLastNameAr())
                 .issuedAt(Date.from(now))

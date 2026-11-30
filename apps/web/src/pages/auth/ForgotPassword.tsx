@@ -1,20 +1,27 @@
-import React, { useState } from 'react';
-import { useLocation } from 'wouter';
-import { authApi } from '@/services/api';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useMutation } from '@tanstack/react-query';
-import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { Link } from 'wouter';
+import React, { useState } from "react";
+import { authApi } from "@/services/api";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Link } from "wouter";
 
 export const ForgotPassword: React.FC = () => {
-  const [nationalId, setNationalId] = useState('');
+  // Keep the values this screen needs to remember, such as form input.
+  const [nationalId, setNationalId] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
   const { toast } = useToast();
 
+  // Send a change to the server, then handle success or show an error.
   const resetMutation = useMutation({
     mutationFn: () => authApi.forgotPassword(nationalId),
     onSuccess: () => {
@@ -22,11 +29,12 @@ export const ForgotPassword: React.FC = () => {
     },
     onError: (error: any) => {
       toast({
-        title: 'خطأ',
-        description: error.message || 'حدث خطأ أثناء طلب إعادة تعيين كلمة المرور',
-        variant: 'destructive'
+        title: "خطأ",
+        description:
+          error.message || "حدث خطأ أثناء طلب إعادة تعيين كلمة المرور",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -46,34 +54,45 @@ export const ForgotPassword: React.FC = () => {
           {!isSuccess ? (
             <>
               <CardHeader className="space-y-2 text-center pb-8">
-                <CardTitle className="text-2xl font-bold tracking-tight">نسيت كلمة المرور</CardTitle>
-                <CardDescription>أدخل رقم الهوية لإرسال رابط إعادة تعيين كلمة المرور</CardDescription>
+                <CardTitle className="text-2xl font-bold tracking-tight">
+                  نسيت كلمة المرور
+                </CardTitle>
+                <CardDescription>
+                  أدخل رقم الهوية لإرسال رابط إعادة تعيين كلمة المرور
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="nationalId">رقم الهوية الوطنية</Label>
-                    <Input 
-                      id="nationalId" 
-                      placeholder="أدخل رقم الهوية" 
+                    <Input
+                      id="nationalId"
+                      placeholder="أدخل رقم الهوية"
                       value={nationalId}
                       onChange={(e) => setNationalId(e.target.value)}
                       dir="ltr"
                       className="text-right bg-black/20"
                     />
                   </div>
-                  
-                  <Button 
-                    type="submit" 
-                    className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(201,150,63,0.2)] bg-[#C9963F] hover:bg-[#C9963F]/90 text-white" 
+
+                  <Button
+                    type="submit"
+                    className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(201,150,63,0.2)] bg-[#C9963F] hover:bg-[#C9963F]/90 text-white"
                     disabled={!nationalId || resetMutation.isPending}
                   >
-                    {resetMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : 'إرسال رابط إعادة التعيين'}
+                    {resetMutation.isPending ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      "إرسال رابط إعادة التعيين"
+                    )}
                   </Button>
                 </form>
 
                 <div className="mt-6 text-center">
-                  <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center transition-colors">
+                  <Link
+                    href="/login"
+                    className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center transition-colors"
+                  >
                     <ArrowRight className="h-4 w-4 ml-1" />
                     العودة لتسجيل الدخول
                   </Link>
@@ -88,12 +107,15 @@ export const ForgotPassword: React.FC = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold text-foreground">تم الإرسال بنجاح</h3>
+                <h3 className="text-xl font-bold text-foreground">
+                  تم الإرسال بنجاح
+                </h3>
                 <p className="text-muted-foreground text-sm">
-                  تم إرسال تعليمات إعادة تعيين كلمة المرور إلى رقم الجوال المسجل لدينا.
+                  تم إرسال تعليمات إعادة تعيين كلمة المرور إلى رقم الجوال المسجل
+                  لدينا.
                 </p>
               </div>
-              
+
               <div className="pt-4">
                 <Link href="/reset-password">
                   <Button variant="outline" className="w-full">

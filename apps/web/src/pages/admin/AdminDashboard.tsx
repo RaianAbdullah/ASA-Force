@@ -1,29 +1,52 @@
-import React from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminApi, attendanceApi, departmentApi } from '@/services/api';
-import { queryKeys } from '@/services/queryKeys';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
-import { EmptyState } from '@/components/shared/EmptyState';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/hooks/use-toast';
-import { Users, UserPlus, Check, X, ShieldAlert, Activity, UserCheck } from 'lucide-react';
-import { useState } from 'react';
+import React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { adminApi, attendanceApi, departmentApi } from "@/services/api";
+import { queryKeys } from "@/services/queryKeys";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Users,
+  UserPlus,
+  Check,
+  X,
+  ShieldAlert,
+  Activity,
+  UserCheck,
+} from "lucide-react";
+import { useState } from "react";
 
 export const AdminDashboard: React.FC = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  // Keep the values this screen needs to remember, such as form input.
   const [rejectId, setRejectId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [rejectReason, setRejectReason] = useState("");
   const [approveId, setApproveId] = useState<string | null>(null);
-  const [approveDepartmentId, setApproveDepartmentId] = useState('');
+  const [approveDepartmentId, setApproveDepartmentId] = useState("");
 
-  const { data: stats, isLoading: isLoadingStats } = useQuery({
+  // Load saved data. The query also tells the screen when it is loading or has failed.
+  const { data: stats } = useQuery({
     queryKey: queryKeys.attendance.todaySummary(),
     queryFn: () => attendanceApi.getTodaySummary(),
   });
@@ -38,36 +61,53 @@ export const AdminDashboard: React.FC = () => {
     queryFn: () => departmentApi.listActive(),
   });
 
+  // Send a change to the server, then handle success or show an error.
   const approveMutation = useMutation({
-    mutationFn: ({ id, departmentId }: { id: string, departmentId: string }) =>
+    mutationFn: ({ id, departmentId }: { id: string; departmentId: string }) =>
       adminApi.approve(id, departmentId),
     onSuccess: () => {
-      toast({ title: 'تم', description: 'تم الموافقة على طلب التسجيل بنجاح' });
+      toast({ title: "تم", description: "تم الموافقة على طلب التسجيل بنجاح" });
       setApproveId(null);
-      setApproveDepartmentId('');
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.pendingRegistrations(0) });
+      setApproveDepartmentId("");
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.pendingRegistrations(0),
+      });
     },
     onError: (error: any) => {
-      toast({ title: 'خطأ', description: error.message || 'فشل الموافقة', variant: 'destructive' });
-    }
+      toast({
+        title: "خطأ",
+        description: error.message || "فشل الموافقة",
+        variant: "destructive",
+      });
+    },
   });
 
   const rejectMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string, reason: string }) => adminApi.reject(id, reason),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      adminApi.reject(id, reason),
     onSuccess: () => {
-      toast({ title: 'تم', description: 'تم رفض طلب التسجيل' });
+      toast({ title: "تم", description: "تم رفض طلب التسجيل" });
       setRejectId(null);
-      setRejectReason('');
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.pendingRegistrations(0) });
+      setRejectReason("");
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.pendingRegistrations(0),
+      });
     },
     onError: (error: any) => {
-      toast({ title: 'خطأ', description: error.message || 'فشل الرفض', variant: 'destructive' });
-    }
+      toast({
+        title: "خطأ",
+        description: error.message || "فشل الرفض",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleApprove = () => {
     if (!approveId || !approveDepartmentId) return;
-    approveMutation.mutate({ id: approveId, departmentId: approveDepartmentId });
+    approveMutation.mutate({
+      id: approveId,
+      departmentId: approveDepartmentId,
+    });
   };
 
   const handleReject = () => {
@@ -75,12 +115,18 @@ export const AdminDashboard: React.FC = () => {
     rejectMutation.mutate({ id: rejectId, reason: rejectReason });
   };
 
-  const summary = stats || { totalActive: 0, checkedIn: 0, late: 0, absent: 0, excused: 0 };
+  const summary = stats || {
+    totalActive: 0,
+    checkedIn: 0,
+    late: 0,
+    absent: 0,
+    excused: 0,
+  };
 
   return (
     <div className="space-y-6">
-      <PageHeader 
-        title="لوحة الإدارة" 
+      <PageHeader
+        title="لوحة الإدارة"
         description="نظرة عامة على حالة النظام وموافقات التسجيل المعلقة"
       />
 
@@ -90,7 +136,9 @@ export const AdminDashboard: React.FC = () => {
           <CardContent className="p-6">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">إجمالي الموظفين</p>
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  إجمالي الموظفين
+                </p>
                 <h3 className="text-3xl font-bold">{summary.totalActive}</h3>
               </div>
               <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -103,8 +151,12 @@ export const AdminDashboard: React.FC = () => {
           <CardContent className="p-6">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">حاضر اليوم</p>
-                <h3 className="text-3xl font-bold text-[#00E676]">{summary.checkedIn}</h3>
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  حاضر اليوم
+                </p>
+                <h3 className="text-3xl font-bold text-[#00E676]">
+                  {summary.checkedIn}
+                </h3>
               </div>
               <div className="w-10 h-10 rounded-full bg-[#00E676]/10 flex items-center justify-center">
                 <UserCheck className="h-5 w-5 text-[#00E676]" />
@@ -116,8 +168,12 @@ export const AdminDashboard: React.FC = () => {
           <CardContent className="p-6">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">متأخر</p>
-                <h3 className="text-3xl font-bold text-[#C9963F]">{summary.late}</h3>
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  متأخر
+                </p>
+                <h3 className="text-3xl font-bold text-[#C9963F]">
+                  {summary.late}
+                </h3>
               </div>
               <div className="w-10 h-10 rounded-full bg-[#C9963F]/10 flex items-center justify-center">
                 <Activity className="h-5 w-5 text-[#C9963F]" />
@@ -129,8 +185,12 @@ export const AdminDashboard: React.FC = () => {
           <CardContent className="p-6">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">غائب</p>
-                <h3 className="text-3xl font-bold text-destructive">{summary.absent}</h3>
+                <p className="text-sm font-medium text-muted-foreground mb-1">
+                  غائب
+                </p>
+                <h3 className="text-3xl font-bold text-destructive">
+                  {summary.absent}
+                </h3>
               </div>
               <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
                 <ShieldAlert className="h-5 w-5 text-destructive" />
@@ -147,7 +207,9 @@ export const AdminDashboard: React.FC = () => {
             <UserPlus className="h-5 w-5 text-[#C9963F]" />
             طلبات التسجيل المعلقة
             {pendingRegs?.totalElements ? (
-              <Badge className="bg-[#C9963F] text-white ml-2 rounded-full">{pendingRegs.totalElements}</Badge>
+              <Badge className="bg-[#C9963F] text-white ml-2 rounded-full">
+                {pendingRegs.totalElements}
+              </Badge>
             ) : null}
           </CardTitle>
         </CardHeader>
@@ -160,41 +222,66 @@ export const AdminDashboard: React.FC = () => {
                 <thead className="text-xs text-muted-foreground bg-black/20 uppercase border-b border-border">
                   <tr>
                     <th className="px-6 py-4 font-medium">الموظف</th>
-                    <th className="px-6 py-4 font-medium text-center">رقم الهوية</th>
-                    <th className="px-6 py-4 font-medium text-center">تاريخ الطلب</th>
+                    <th className="px-6 py-4 font-medium text-center">
+                      رقم الهوية
+                    </th>
+                    <th className="px-6 py-4 font-medium text-center">
+                      تاريخ الطلب
+                    </th>
                     <th className="px-6 py-4 font-medium text-left">الإجراء</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {pendingRegs.content.map((reg) => (
-                    <tr key={reg.id} className="hover:bg-white/5 transition-colors">
+                    <tr
+                      key={reg.id}
+                      className="hover:bg-white/5 transition-colors"
+                    >
                       <td className="px-6 py-4">
-                        <div className="font-medium text-foreground">{reg.firstNameAr} {reg.lastNameAr}</div>
+                        <div className="font-medium text-foreground">
+                          {reg.firstNameAr} {reg.lastNameAr}
+                        </div>
                       </td>
-                      <td className="px-6 py-4 text-center font-mono" dir="ltr">{reg.nationalId}</td>
-                      <td className="px-6 py-4 text-center text-muted-foreground" dir="ltr">
-                        {new Date(reg.registeredAt).toLocaleDateString('en-GB')}
+                      <td className="px-6 py-4 text-center font-mono" dir="ltr">
+                        {reg.nationalId}
+                      </td>
+                      <td
+                        className="px-6 py-4 text-center text-muted-foreground"
+                        dir="ltr"
+                      >
+                        {new Date(reg.registeredAt).toLocaleDateString("en-GB")}
                       </td>
                       <td className="px-6 py-4 text-left">
                         <div className="flex justify-end gap-2">
-                          <Dialog open={approveId === reg.id} onOpenChange={(open) => {
-                            if (!open) { setApproveId(null); setApproveDepartmentId(''); }
-                            else setApproveId(reg.id);
-                          }}>
+                          <Dialog
+                            open={approveId === reg.id}
+                            onOpenChange={(open) => {
+                              if (!open) {
+                                setApproveId(null);
+                                setApproveDepartmentId("");
+                              } else setApproveId(reg.id);
+                            }}
+                          >
                             <DialogTrigger asChild>
                               <Button
                                 size="sm"
                                 className="bg-[#00E676] hover:bg-[#00E676]/90 text-black font-bold h-8"
-                                disabled={approveMutation.isPending || rejectMutation.isPending}
+                                disabled={
+                                  approveMutation.isPending ||
+                                  rejectMutation.isPending
+                                }
                               >
                                 <Check className="h-4 w-4 ml-1" /> موافقة
                               </Button>
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[425px] bg-card border-border">
                               <DialogHeader>
-                                <DialogTitle className="text-right">الموافقة وتحديد القسم</DialogTitle>
+                                <DialogTitle className="text-right">
+                                  الموافقة وتحديد القسم
+                                </DialogTitle>
                                 <DialogDescription className="text-right">
-                                  اختر قسم الموظف ({reg.firstNameAr} {reg.lastNameAr}) قبل تفعيل الحساب.
+                                  اختر قسم الموظف ({reg.firstNameAr}{" "}
+                                  {reg.lastNameAr}) قبل تفعيل الحساب.
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 pt-4">
@@ -203,22 +290,34 @@ export const AdminDashboard: React.FC = () => {
                                   onValueChange={setApproveDepartmentId}
                                   disabled={isLoadingDepartments}
                                 >
-                                  <SelectTrigger dir="rtl" className="bg-black/20">
-                                    <SelectValue placeholder={
-                                      isLoadingDepartments ? 'جاري تحميل الأقسام...' : 'اختر القسم'
-                                    } />
+                                  <SelectTrigger
+                                    dir="rtl"
+                                    className="bg-black/20"
+                                  >
+                                    <SelectValue
+                                      placeholder={
+                                        isLoadingDepartments
+                                          ? "جاري تحميل الأقسام..."
+                                          : "اختر القسم"
+                                      }
+                                    />
                                   </SelectTrigger>
                                   <SelectContent dir="rtl">
                                     {departments?.map((department) => (
-                                      <SelectItem key={department.id} value={department.id}>
+                                      <SelectItem
+                                        key={department.id}
+                                        value={department.id}
+                                      >
                                         {department.nameAr}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
-                                {!isLoadingDepartments && departments?.length === 0 ? (
+                                {!isLoadingDepartments &&
+                                departments?.length === 0 ? (
                                   <p className="text-sm text-destructive text-right">
-                                    لا توجد أقسام نشطة. أنشئ قسماً قبل الموافقة على الموظف.
+                                    لا توجد أقسام نشطة. أنشئ قسماً قبل الموافقة
+                                    على الموظف.
                                   </p>
                                 ) : null}
                                 <div className="flex justify-end gap-2">
@@ -226,14 +325,17 @@ export const AdminDashboard: React.FC = () => {
                                     variant="outline"
                                     onClick={() => {
                                       setApproveId(null);
-                                      setApproveDepartmentId('');
+                                      setApproveDepartmentId("");
                                     }}
                                   >
                                     إلغاء
                                   </Button>
                                   <Button
                                     className="bg-[#00E676] hover:bg-[#00E676]/90 text-black font-bold"
-                                    disabled={!approveDepartmentId || approveMutation.isPending}
+                                    disabled={
+                                      !approveDepartmentId ||
+                                      approveMutation.isPending
+                                    }
                                     onClick={handleApprove}
                                   >
                                     تأكيد الموافقة
@@ -242,36 +344,58 @@ export const AdminDashboard: React.FC = () => {
                               </div>
                             </DialogContent>
                           </Dialog>
-                          <Dialog open={rejectId === reg.id} onOpenChange={(open) => {
-                            if (!open) { setRejectId(null); setRejectReason(''); }
-                            else setRejectId(reg.id);
-                          }}>
+                          <Dialog
+                            open={rejectId === reg.id}
+                            onOpenChange={(open) => {
+                              if (!open) {
+                                setRejectId(null);
+                                setRejectReason("");
+                              } else setRejectId(reg.id);
+                            }}
+                          >
                             <DialogTrigger asChild>
-                              <Button variant="outline" size="sm" className="text-destructive hover:bg-destructive/10 border-destructive/20 h-8">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:bg-destructive/10 border-destructive/20 h-8"
+                              >
                                 <X className="h-4 w-4 ml-1" /> رفض
                               </Button>
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-[425px] bg-card border-border">
                               <DialogHeader>
-                                <DialogTitle className="text-right text-destructive">رفض طلب تسجيل</DialogTitle>
+                                <DialogTitle className="text-right text-destructive">
+                                  رفض طلب تسجيل
+                                </DialogTitle>
                                 <DialogDescription className="text-right">
-                                  يرجى كتابة سبب رفض طلب الموظف ({reg.firstNameAr} {reg.lastNameAr})
+                                  يرجى كتابة سبب رفض طلب الموظف (
+                                  {reg.firstNameAr} {reg.lastNameAr})
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4 pt-4">
                                 <div className="space-y-2">
-                                  <Input 
-                                    placeholder="سبب الرفض (إلزامي)..." 
+                                  <Input
+                                    placeholder="سبب الرفض (إلزامي)..."
                                     className="bg-black/20"
                                     value={rejectReason}
-                                    onChange={(e) => setRejectReason(e.target.value)}
+                                    onChange={(e) =>
+                                      setRejectReason(e.target.value)
+                                    }
                                   />
                                 </div>
                                 <div className="flex justify-end gap-2">
-                                  <Button variant="outline" onClick={() => setRejectId(null)}>إلغاء</Button>
-                                  <Button 
-                                    variant="destructive" 
-                                    disabled={!rejectReason.trim() || rejectMutation.isPending}
+                                  <Button
+                                    variant="outline"
+                                    onClick={() => setRejectId(null)}
+                                  >
+                                    إلغاء
+                                  </Button>
+                                  <Button
+                                    variant="destructive"
+                                    disabled={
+                                      !rejectReason.trim() ||
+                                      rejectMutation.isPending
+                                    }
                                     onClick={handleReject}
                                   >
                                     تأكيد الرفض
@@ -288,10 +412,10 @@ export const AdminDashboard: React.FC = () => {
               </table>
             </div>
           ) : (
-            <EmptyState 
-              icon={UserPlus} 
-              title="لا توجد طلبات معلقة" 
-              description="جميع طلبات التسجيل تمت معالجتها." 
+            <EmptyState
+              icon={UserPlus}
+              title="لا توجد طلبات معلقة"
+              description="جميع طلبات التسجيل تمت معالجتها."
             />
           )}
         </CardContent>

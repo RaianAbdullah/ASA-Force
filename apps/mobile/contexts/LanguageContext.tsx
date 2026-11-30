@@ -1,12 +1,16 @@
 import React, {
-  createContext, useContext, useEffect, useState, useCallback,
-} from 'react';
-import { I18nManager, Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { translations, Locale, StringKey } from '@/constants/strings';
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { I18nManager, Alert } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { translations, Locale, StringKey } from "@/constants/strings";
 
-const LOCALE_KEY = '@asa_locale';
-const DEFAULT_LOCALE: Locale = 'ar';
+const LOCALE_KEY = "@asa_locale";
+const DEFAULT_LOCALE: Locale = "ar";
 
 interface LanguageContextValue {
   locale: Locale;
@@ -28,9 +32,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // Load persisted locale on mount
   useEffect(() => {
     AsyncStorage.getItem(LOCALE_KEY).then((stored) => {
-      if (stored === 'ar' || stored === 'en') {
+      if (stored === "ar" || stored === "en") {
         setLocaleState(stored);
-        const wantRTL = stored === 'ar';
+        const wantRTL = stored === "ar";
         if (I18nManager.isRTL !== wantRTL) {
           I18nManager.allowRTL(true);
           I18nManager.forceRTL(wantRTL);
@@ -43,27 +47,30 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(LOCALE_KEY, newLocale);
     setLocaleState(newLocale);
 
-    const wantRTL = newLocale === 'ar';
+    const wantRTL = newLocale === "ar";
     if (I18nManager.isRTL !== wantRTL) {
       I18nManager.allowRTL(true);
       I18nManager.forceRTL(wantRTL);
       // Prompt user to restart for layout direction to take effect
       Alert.alert(
-        newLocale === 'ar' ? 'تم تغيير اللغة' : 'Language Changed',
-        newLocale === 'ar'
-          ? 'أعد تشغيل التطبيق لتطبيق التغيير الكامل.'
-          : 'Restart the app to fully apply the layout direction.',
+        newLocale === "ar" ? "تم تغيير اللغة" : "Language Changed",
+        newLocale === "ar"
+          ? "أعد تشغيل التطبيق لتطبيق التغيير الكامل."
+          : "Restart the app to fully apply the layout direction.",
       );
     }
   }, []);
 
   const t = useCallback(
-    (key: StringKey): string => translations[locale][key] ?? translations[DEFAULT_LOCALE][key] ?? key,
+    (key: StringKey): string =>
+      translations[locale][key] ?? translations[DEFAULT_LOCALE][key] ?? key,
     [locale],
   );
 
   return (
-    <LanguageContext.Provider value={{ locale, isRTL: locale === 'ar', setLocale, t }}>
+    <LanguageContext.Provider
+      value={{ locale, isRTL: locale === "ar", setLocale, t }}
+    >
       {children}
     </LanguageContext.Provider>
   );

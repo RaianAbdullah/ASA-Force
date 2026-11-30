@@ -1,45 +1,57 @@
-import React, { useState } from 'react';
-import { useLocation } from 'wouter';
-import { authApi } from '@/services/api';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useMutation } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import { Link } from 'wouter';
+import React, { useState } from "react";
+import { useLocation } from "wouter";
+import { authApi } from "@/services/api";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { Link } from "wouter";
 
 export const ResetPassword: React.FC = () => {
-  const [token, setToken] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  // Keep the values this screen needs to remember, such as form input.
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  // Send a change to the server, then handle success or show an error.
   const resetMutation = useMutation({
     mutationFn: () => authApi.resetPassword(token, password),
     onSuccess: () => {
       toast({
-        title: 'تم التغيير بنجاح',
-        description: 'تم إعادة تعيين كلمة المرور، يمكنك الآن تسجيل الدخول',
+        title: "تم التغيير بنجاح",
+        description: "تم إعادة تعيين كلمة المرور، يمكنك الآن تسجيل الدخول",
       });
-      setLocation('/login');
+      setLocation("/login");
     },
     onError: (error: any) => {
       toast({
-        title: 'خطأ',
-        description: error.message || 'الرمز غير صحيح أو منتهي الصلاحية',
-        variant: 'destructive'
+        title: "خطأ",
+        description: error.message || "الرمز غير صحيح أو منتهي الصلاحية",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !password) return;
     if (password !== confirmPassword) {
-      toast({ title: 'خطأ', description: 'كلمات المرور غير متطابقة', variant: 'destructive' });
+      toast({
+        title: "خطأ",
+        description: "كلمات المرور غير متطابقة",
+        variant: "destructive",
+      });
       return;
     }
     resetMutation.mutate();
@@ -54,17 +66,21 @@ export const ResetPassword: React.FC = () => {
       <div className="w-full max-w-md p-4 relative z-10">
         <Card className="border-border bg-card/60 backdrop-blur-xl shadow-2xl">
           <CardHeader className="space-y-2 text-center pb-8">
-            <CardTitle className="text-2xl font-bold tracking-tight">إعادة تعيين كلمة المرور</CardTitle>
-            <CardDescription>أدخل الرمز الذي استلمته وكلمة المرور الجديدة</CardDescription>
+            <CardTitle className="text-2xl font-bold tracking-tight">
+              إعادة تعيين كلمة المرور
+            </CardTitle>
+            <CardDescription>
+              أدخل الرمز الذي استلمته وكلمة المرور الجديدة
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="token">رمز إعادة التعيين</Label>
-                  <Input 
-                    id="token" 
-                    placeholder="أدخل الرمز" 
+                  <Input
+                    id="token"
+                    placeholder="أدخل الرمز"
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
                     dir="ltr"
@@ -73,10 +89,10 @@ export const ResetPassword: React.FC = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">كلمة المرور الجديدة</Label>
-                  <Input 
-                    id="password" 
+                  <Input
+                    id="password"
                     type="password"
-                    placeholder="••••••••" 
+                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     dir="ltr"
@@ -85,10 +101,10 @@ export const ResetPassword: React.FC = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">تأكيد كلمة المرور</Label>
-                  <Input 
-                    id="confirmPassword" 
+                  <Input
+                    id="confirmPassword"
                     type="password"
-                    placeholder="••••••••" 
+                    placeholder="••••••••"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     dir="ltr"
@@ -96,21 +112,36 @@ export const ResetPassword: React.FC = () => {
                   />
                 </div>
               </div>
-              
-              <Button 
-                type="submit" 
-                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]" 
-                disabled={!token || !password || !confirmPassword || resetMutation.isPending}
+
+              <Button
+                type="submit"
+                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]"
+                disabled={
+                  !token ||
+                  !password ||
+                  !confirmPassword ||
+                  resetMutation.isPending
+                }
               >
-                {resetMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : 'حفظ التغييرات'}
+                {resetMutation.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  "حفظ التغييرات"
+                )}
               </Button>
             </form>
 
             <div className="mt-6 text-center text-sm text-muted-foreground space-y-2 flex flex-col">
-              <Link href="/forgot-password" className="text-primary hover:text-primary/80 transition-colors">
+              <Link
+                href="/forgot-password"
+                className="text-primary hover:text-primary/80 transition-colors"
+              >
                 طلب رمز جديد
               </Link>
-              <Link href="/login" className="hover:text-foreground transition-colors mt-2 inline-block">
+              <Link
+                href="/login"
+                className="hover:text-foreground transition-colors mt-2 inline-block"
+              >
                 العودة لتسجيل الدخول
               </Link>
             </div>

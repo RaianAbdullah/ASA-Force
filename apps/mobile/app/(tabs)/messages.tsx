@@ -1,34 +1,48 @@
 /**
  * Messages — Midnight Glass design, group chat with file/image attachments
  */
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  TextInput, ActivityIndicator, Alert, KeyboardAvoidingView,
-  Platform, StatusBar, Pressable, Image, Linking,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
-import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { messageApi, MessageDto, AttachmentFile, ApiError, BASE_URL } from '@/services/api';
-import { loadSession, Session } from '@/services/auth';
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StatusBar,
+  Pressable,
+  Image,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  messageApi,
+  MessageDto,
+  AttachmentFile,
+  BASE_URL,
+} from "@/services/api";
+import { loadSession, Session } from "@/services/auth";
 
 // ── Midnight Glass palette ────────────────────────────────────────────────────
-const BG      = '#0A0F0D';
-const SURFACE = 'rgba(255,255,255,0.07)';
-const BORDER  = 'rgba(255,255,255,0.12)';
-const NEON    = '#00E676';
-const NEON2   = '#00BFA5';
-const GOLD    = '#C9963F';
-const WHITE   = '#FFFFFF';
-const MUTED   = 'rgba(255,255,255,0.55)';
-const RED     = '#EF4444';
+const BG = "#0A0F0D";
+const SURFACE = "rgba(255,255,255,0.07)";
+const BORDER = "rgba(255,255,255,0.12)";
+const NEON = "#00E676";
+const NEON2 = "#00BFA5";
+const GOLD = "#C9963F";
+const WHITE = "#FFFFFF";
+const MUTED = "rgba(255,255,255,0.55)";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -36,49 +50,71 @@ function timeLabel(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
   const diffMins = Math.floor((now.getTime() - d.getTime()) / 60_000);
-  if (diffMins < 1)  return 'الآن';
+  if (diffMins < 1) return "الآن";
   if (diffMins < 60) return `${diffMins}د`;
   const diffH = Math.floor(diffMins / 60);
-  if (diffH < 24)    return `${diffH}س`;
-  return d.toLocaleDateString('ar-SA', { day: 'numeric', month: 'short' });
+  if (diffH < 24) return `${diffH}س`;
+  return d.toLocaleDateString("ar-SA", { day: "numeric", month: "short" });
 }
 
 function avatarLetter(name: string): string {
-  return name?.trim()?.[0] ?? '?';
+  return name?.trim()?.[0] ?? "?";
 }
 
 /** Full URL for an attachment path returned by the server */
 function attachmentSrc(url: string): string {
-  return url.startsWith('http') ? url : `${BASE_URL}${url}`;
+  return url.startsWith("http") ? url : `${BASE_URL}${url}`;
 }
 
 // ── Attachment bubble content ─────────────────────────────────────────────────
 
-function AttachmentContent({ msg, isMine }: { msg: MessageDto; isMine: boolean }) {
+function AttachmentContent({
+  msg,
+  isMine,
+}: {
+  msg: MessageDto;
+  isMine: boolean;
+}) {
   if (!msg.attachmentUrl) return null;
   const src = attachmentSrc(msg.attachmentUrl);
-  const textColor = isMine ? '#0A0F0D' : WHITE;
+  const textColor = isMine ? "#0A0F0D" : WHITE;
 
   const download = async () => {
     try {
       const session = await loadSession();
-      if (!session?.token) throw new Error('Sign in required');
-      if (Platform.OS === 'web') {
-        const res = await fetch(src, { headers: { Authorization: `Bearer ${session.token}` } });
-        if (!res.ok) throw new Error('Attachment unavailable');
+      if (!session?.token) throw new Error("Sign in required");
+      if (Platform.OS === "web") {
+        const res = await fetch(src, {
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        if (!res.ok) throw new Error("Attachment unavailable");
         const url = URL.createObjectURL(await res.blob());
-        const link = document.createElement('a'); link.href = url; link.download = msg.attachmentName || 'attachment';link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);return;
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = msg.attachmentName || "attachment";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
       }
-      const name = (msg.attachmentName || 'attachment').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const name = (msg.attachmentName || "attachment").replace(
+        /[^a-zA-Z0-9._-]/g,
+        "_",
+      );
       const dest = `${FileSystem.cacheDirectory}${msg.id}_${name}`;
       try {
-        const result = await FileSystem.downloadAsync(src, dest, { headers: { Authorization: `Bearer ${session.token}` } });
-        if (result.status !== 200) throw new Error('Attachment unavailable');
-        if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(result.uri);
-        else throw new Error('File sharing unavailable');
-      } finally { await FileSystem.deleteAsync(dest, { idempotent: true }); }
-    } catch { Alert.alert('المرفق غير متاح', 'يرجى تسجيل الدخول والمحاولة مرة أخرى'); }
+        const result = await FileSystem.downloadAsync(src, dest, {
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        if (result.status !== 200) throw new Error("Attachment unavailable");
+        if (await Sharing.isAvailableAsync())
+          await Sharing.shareAsync(result.uri);
+        else throw new Error("File sharing unavailable");
+      } finally {
+        await FileSystem.deleteAsync(dest, { idempotent: true });
+      }
+    } catch {
+      Alert.alert("المرفق غير متاح", "يرجى تسجيل الدخول والمحاولة مرة أخرى");
+    }
   };
 
   // Generic file card
@@ -88,14 +124,19 @@ function AttachmentContent({ msg, isMine }: { msg: MessageDto; isMine: boolean }
       onPress={download}
       activeOpacity={0.8}
     >
-      <Ionicons name="document-outline" size={22} color={isMine ? '#0A0F0D' : NEON} />
-      <Text
-        style={[styles.fileName, { color: textColor }]}
-        numberOfLines={2}
-      >
-        {msg.attachmentName ?? 'ملف'}
+      <Ionicons
+        name="document-outline"
+        size={22}
+        color={isMine ? "#0A0F0D" : NEON}
+      />
+      <Text style={[styles.fileName, { color: textColor }]} numberOfLines={2}>
+        {msg.attachmentName ?? "ملف"}
       </Text>
-      <Ionicons name="download-outline" size={18} color={isMine ? '#0A0F0D88' : MUTED} />
+      <Ionicons
+        name="download-outline"
+        size={18}
+        color={isMine ? "#0A0F0D88" : MUTED}
+      />
     </TouchableOpacity>
   );
 }
@@ -103,7 +144,9 @@ function AttachmentContent({ msg, isMine }: { msg: MessageDto; isMine: boolean }
 // ── Bubble ───────────────────────────────────────────────────────────────────
 
 function Bubble({
-  msg, isMine, onLongPress,
+  msg,
+  isMine,
+  onLongPress,
 }: {
   msg: MessageDto;
   isMine: boolean;
@@ -112,27 +155,42 @@ function Bubble({
   const hasBody = msg.body && msg.body.trim().length > 0;
 
   return (
-    <Pressable onLongPress={onLongPress} delayLongPress={450} style={{ flexDirection: isMine ? 'row-reverse' : 'row', alignItems: 'flex-end', marginBottom: 12, gap: 8 }}>
+    <Pressable
+      onLongPress={onLongPress}
+      delayLongPress={450}
+      style={{
+        flexDirection: isMine ? "row-reverse" : "row",
+        alignItems: "flex-end",
+        marginBottom: 12,
+        gap: 8,
+      }}
+    >
       {!isMine && (
         <View style={styles.bubbleAvatar}>
-          <Text style={styles.bubbleAvatarText}>{avatarLetter(msg.senderNameAr)}</Text>
+          <Text style={styles.bubbleAvatarText}>
+            {avatarLetter(msg.senderNameAr)}
+          </Text>
         </View>
       )}
 
-      <View style={[styles.bubbleMax, isMine && { alignItems: 'flex-end' }]}>
-        {!isMine && (
-          <Text style={styles.bubbleName}>{msg.senderNameAr}</Text>
-        )}
+      <View style={[styles.bubbleMax, isMine && { alignItems: "flex-end" }]}>
+        {!isMine && <Text style={styles.bubbleName}>{msg.senderNameAr}</Text>}
 
         {isMine ? (
           <LinearGradient
             colors={[NEON, NEON2]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={[styles.bubble, styles.bubbleMine]}
           >
             <AttachmentContent msg={msg} isMine />
             {hasBody && (
-              <Text style={[styles.bubbleMineText, msg.attachmentUrl ? { marginTop: 6 } : undefined]}>
+              <Text
+                style={[
+                  styles.bubbleMineText,
+                  msg.attachmentUrl ? { marginTop: 6 } : undefined,
+                ]}
+              >
                 {msg.body}
               </Text>
             )}
@@ -141,14 +199,19 @@ function Bubble({
           <View style={[styles.bubble, styles.bubbleOther]}>
             <AttachmentContent msg={msg} isMine={false} />
             {hasBody && (
-              <Text style={[styles.bubbleOtherText, msg.attachmentUrl ? { marginTop: 6 } : undefined]}>
+              <Text
+                style={[
+                  styles.bubbleOtherText,
+                  msg.attachmentUrl ? { marginTop: 6 } : undefined,
+                ]}
+              >
                 {msg.body}
               </Text>
             )}
           </View>
         )}
 
-        <Text style={[styles.bubbleTime, isMine && { textAlign: 'right' }]}>
+        <Text style={[styles.bubbleTime, isMine && { textAlign: "right" }]}>
           {timeLabel(msg.sentAt)}
         </Text>
       </View>
@@ -167,18 +230,28 @@ function AttachmentPreview({
   attachment: AttachmentFile;
   onRemove: () => void;
 }) {
-  const isImage = attachment.mimeType.startsWith('image/');
+  const isImage = attachment.mimeType.startsWith("image/");
   return (
     <View style={styles.previewBar}>
       {isImage ? (
-        <Image source={{ uri: attachment.uri }} style={styles.previewImage} resizeMode="cover" />
+        <Image
+          source={{ uri: attachment.uri }}
+          style={styles.previewImage}
+          resizeMode="cover"
+        />
       ) : (
         <View style={styles.previewFileIcon}>
           <Ionicons name="document-outline" size={20} color={NEON} />
         </View>
       )}
-      <Text style={styles.previewName} numberOfLines={1}>{attachment.name}</Text>
-      <TouchableOpacity onPress={onRemove} style={styles.previewRemove} hitSlop={8}>
+      <Text style={styles.previewName} numberOfLines={1}>
+        {attachment.name}
+      </Text>
+      <TouchableOpacity
+        onPress={onRemove}
+        style={styles.previewRemove}
+        hitSlop={8}
+      >
         <Ionicons name="close-circle" size={20} color={MUTED} />
       </TouchableOpacity>
     </View>
@@ -189,21 +262,23 @@ function AttachmentPreview({
 
 export default function MessagesScreen() {
   const insets = useSafeAreaInsets();
-  const qc     = useQueryClient();
-  const [session, setSession]       = useState<Session | null>(null);
-  const [draft, setDraft]           = useState('');
+  const qc = useQueryClient();
+  // Keep the values this screen needs to remember, such as form input.
+  const [session, setSession] = useState<Session | null>(null);
+  const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<AttachmentFile | null>(null);
-  const listRef    = useRef<FlatList>(null);
+  const listRef = useRef<FlatList>(null);
   const lastSeenAt = useRef<string | null>(null);
 
   useEffect(() => {
-    loadSession().then(s => s && setSession(s));
+    loadSession().then((s) => s && setSession(s));
   }, []);
 
+  // Load saved data. The query also tells the screen when it is loading or has failed.
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey:  ['messages'],
-    queryFn:   () => messageApi.list(),
-    enabled:   !!session,
+    queryKey: ["messages"],
+    queryFn: () => messageApi.list(),
+    enabled: !!session,
     staleTime: 0,
   });
 
@@ -225,14 +300,16 @@ export default function MessagesScreen() {
         const newer: MessageDto[] = res?.data ?? [];
         if (!newer.length) return;
         lastSeenAt.current = newer[newer.length - 1].sentAt;
-        qc.setQueryData(['messages'], (old: any) => {
+        qc.setQueryData(["messages"], (old: any) => {
           const existing: MessageDto[] = old?.data ?? [];
-          const existingIds = new Set(existing.map(m => m.id));
-          const fresh = newer.filter(m => !existingIds.has(m.id));
+          const existingIds = new Set(existing.map((m) => m.id));
+          const fresh = newer.filter((m) => !existingIds.has(m.id));
           if (!fresh.length) return old;
           return { ...old, data: [...existing, ...fresh] };
         });
-      } catch { /* ignore poll errors */ }
+      } catch {
+        /* ignore poll errors */
+      }
     }, 5_000);
     return () => clearInterval(id);
   }, [session]);
@@ -247,20 +324,21 @@ export default function MessagesScreen() {
 
   const appendMessage = (msg: MessageDto) => {
     lastSeenAt.current = msg.sentAt;
-    qc.setQueryData(['messages'], (old: any) => ({
+    qc.setQueryData(["messages"], (old: any) => ({
       ...old,
       data: [...(old?.data ?? []), msg],
     }));
   };
 
+  // Send a change to the server, then handle success or show an error.
   const sendMutation = useMutation({
     mutationFn: (body: string) => messageApi.send(body),
     onSuccess: (res) => {
       if (res?.data) appendMessage(res.data);
-      setDraft('');
+      setDraft("");
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     },
-    onError: (e: any) => Alert.alert('خطأ', e?.message ?? 'فشل الإرسال'),
+    onError: (e: any) => Alert.alert("خطأ", e?.message ?? "فشل الإرسال"),
   });
 
   const uploadMutation = useMutation({
@@ -268,11 +346,11 @@ export default function MessagesScreen() {
       messageApi.sendWithAttachment(file, body),
     onSuccess: (res) => {
       if (res?.data) appendMessage(res.data);
-      setDraft('');
+      setDraft("");
       setAttachment(null);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     },
-    onError: (e: any) => Alert.alert('خطأ', e?.message ?? 'فشل رفع الملف'),
+    onError: (e: any) => Alert.alert("خطأ", e?.message ?? "فشل رفع الملف"),
   });
 
   const isSending = sendMutation.isPending || uploadMutation.isPending;
@@ -292,46 +370,46 @@ export default function MessagesScreen() {
 
   const pickAttachment = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert('إضافة مرفق', 'اختر نوع الملف', [
+    Alert.alert("إضافة مرفق", "اختر نوع الملف", [
       {
-        text: '🖼️  صورة من المعرض',
+        text: "🖼️  صورة من المعرض",
         onPress: async () => {
           const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
           if (!perm.granted) {
-            Alert.alert('تنبيه', 'يرجى السماح بالوصول إلى الصور من الإعدادات.');
+            Alert.alert("تنبيه", "يرجى السماح بالوصول إلى الصور من الإعدادات.");
             return;
           }
           const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
+            mediaTypes: ["images"],
             quality: 0.85,
             allowsEditing: false,
           });
           if (!result.canceled && result.assets.length > 0) {
             const asset = result.assets[0];
-            const name  = asset.fileName ?? `photo_${Date.now()}.jpg`;
-            const mime  = asset.mimeType ?? 'image/jpeg';
+            const name = asset.fileName ?? `photo_${Date.now()}.jpg`;
+            const mime = asset.mimeType ?? "image/jpeg";
             setAttachment({ uri: asset.uri, name, mimeType: mime });
           }
         },
       },
       {
-        text: '📎  ملف أو مستند',
+        text: "📎  ملف أو مستند",
         onPress: async () => {
           const result = await DocumentPicker.getDocumentAsync({
-            type: '*/*',
+            type: "*/*",
             copyToCacheDirectory: true,
           });
           if (!result.canceled && result.assets.length > 0) {
             const asset = result.assets[0];
             setAttachment({
-              uri:      asset.uri,
-              name:     asset.name,
-              mimeType: asset.mimeType ?? 'application/octet-stream',
+              uri: asset.uri,
+              name: asset.name,
+              mimeType: asset.mimeType ?? "application/octet-stream",
             });
           }
         },
       },
-      { text: 'إلغاء', style: 'cancel' },
+      { text: "إلغاء", style: "cancel" },
     ]);
   };
 
@@ -340,30 +418,34 @@ export default function MessagesScreen() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => messageApi.delete(id),
     onSuccess: (_, id) => {
-      qc.setQueryData(['messages'], (old: any) => ({
+      qc.setQueryData(["messages"], (old: any) => ({
         ...old,
         data: (old?.data ?? []).filter((m: MessageDto) => m.id !== id),
       }));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
-    onError: (e: any) => Alert.alert('خطأ', e?.message ?? 'فشل الحذف'),
+    onError: (e: any) => Alert.alert("خطأ", e?.message ?? "فشل الحذف"),
   });
 
-  const handleLongPress = useCallback((msg: MessageDto) => {
-    const isMine  = msg.senderId === session?.employeeId;
-    const isAdmin = (session?.roles ?? [session?.role ?? '']).some(r =>
-      ['SYSTEM_ADMIN', 'MAIN_MANAGER', 'DEPARTMENT_MANAGER'].includes(r)
-    );
-    if (!isMine && !isAdmin) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert(
-      'حذف الرسالة', 'هل تريد حذف هذه الرسالة؟',
-      [
-        { text: 'إلغاء', style: 'cancel' },
-        { text: 'حذف', style: 'destructive', onPress: () => deleteMutation.mutate(msg.id) },
-      ],
-    );
-  }, [session, deleteMutation]);
+  const handleLongPress = useCallback(
+    (msg: MessageDto) => {
+      const isMine = msg.senderId === session?.employeeId;
+      const isAdmin = (session?.roles ?? [session?.role ?? ""]).some((r) =>
+        ["SYSTEM_ADMIN", "MAIN_MANAGER", "DEPARTMENT_MANAGER"].includes(r),
+      );
+      if (!isMine && !isAdmin) return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      Alert.alert("حذف الرسالة", "هل تريد حذف هذه الرسالة؟", [
+        { text: "إلغاء", style: "cancel" },
+        {
+          text: "حذف",
+          style: "destructive",
+          onPress: () => deleteMutation.mutate(msg.id),
+        },
+      ]);
+    },
+    [session, deleteMutation],
+  );
 
   // ── Render ──────────────────────────────────────────────────────────────
 
@@ -389,22 +471,24 @@ export default function MessagesScreen() {
           <Text style={styles.headerSub}>محادثة الفريق</Text>
         </View>
         <TouchableOpacity onPress={() => refetch()} style={styles.refreshBtn}>
-          {isRefetching
-            ? <ActivityIndicator size="small" color={NEON} />
-            : <Ionicons name="refresh-outline" size={22} color={MUTED} />}
+          {isRefetching ? (
+            <ActivityIndicator size="small" color={NEON} />
+          ) : (
+            <Ionicons name="refresh-outline" size={22} color={MUTED} />
+          )}
         </TouchableOpacity>
       </View>
 
       {/* Message list + input */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={0}
       >
         <FlatList
           ref={listRef}
           data={messages}
-          keyExtractor={m => m.id}
+          keyExtractor={(m) => m.id}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: insets.bottom + 88 },
@@ -418,20 +502,25 @@ export default function MessagesScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Ionicons name="chatbubbles-outline" size={52} color={MUTED} style={{ marginBottom: 12 }} />
+              <Ionicons
+                name="chatbubbles-outline"
+                size={52}
+                color={MUTED}
+                style={{ marginBottom: 12 }}
+              />
               <Text style={styles.emptyText}>لا توجد رسائل بعد</Text>
               <Text style={styles.emptySub}>كن أول من يبدأ المحادثة</Text>
             </View>
           }
           onContentSizeChange={() => {
-            if (messages.length) listRef.current?.scrollToEnd({ animated: false });
+            if (messages.length)
+              listRef.current?.scrollToEnd({ animated: false });
           }}
           showsVerticalScrollIndicator={false}
         />
 
         {/* Input area */}
         <View style={[styles.inputArea, { paddingBottom: insets.bottom + 4 }]}>
-
           {/* Attachment preview */}
           {attachment && (
             <AttachmentPreview
@@ -450,7 +539,7 @@ export default function MessagesScreen() {
               activeOpacity={0.75}
             >
               <Ionicons
-                name={attachment ? 'attach' : 'attach-outline'}
+                name={attachment ? "attach" : "attach-outline"}
                 size={22}
                 color={attachment ? NEON : MUTED}
               />
@@ -476,9 +565,11 @@ export default function MessagesScreen() {
               disabled={!canSend}
               activeOpacity={0.8}
             >
-              {isSending
-                ? <ActivityIndicator size="small" color="#0A0F0D" />
-                : <Ionicons name="send" size={18} color="#0A0F0D" />}
+              {isSending ? (
+                <ActivityIndicator size="small" color="#0A0F0D" />
+              ) : (
+                <Ionicons name="send" size={18} color="#0A0F0D" />
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -490,104 +581,223 @@ export default function MessagesScreen() {
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root:     { flex: 1, backgroundColor: BG, paddingBottom: 70 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: BG },
+  root: { flex: 1, backgroundColor: BG, paddingBottom: 70 },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: BG,
+  },
 
   // Header
-  header:     { paddingHorizontal: 20, paddingBottom: 16, overflow: 'hidden', position: 'relative',
-                flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-end',
-                backgroundColor: BG },
-  headerGlow: { position: 'absolute', top: -30, right: -20, width: 130, height: 130, borderRadius: 65,
-                backgroundColor: 'rgba(0,230,118,0.06)' },
-  headerTitle:{ fontSize: 20, fontFamily: 'Inter_700Bold', color: WHITE, textAlign: 'right' },
-  headerSub:  { fontSize: 12, color: MUTED, marginTop: 2, textAlign: 'right' },
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    overflow: "hidden",
+    position: "relative",
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    backgroundColor: BG,
+  },
+  headerGlow: {
+    position: "absolute",
+    top: -30,
+    right: -20,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: "rgba(0,230,118,0.06)",
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontFamily: "Inter_700Bold",
+    color: WHITE,
+    textAlign: "right",
+  },
+  headerSub: { fontSize: 12, color: MUTED, marginTop: 2, textAlign: "right" },
   refreshBtn: { padding: 8, borderRadius: 20, backgroundColor: SURFACE },
 
   // List
-  listContent:{ paddingHorizontal: 12, paddingTop: 12, flexGrow: 1 },
+  listContent: { paddingHorizontal: 12, paddingTop: 12, flexGrow: 1 },
 
   // Empty state
-  emptyWrap:  { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
-  emptyText:  { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: MUTED, marginBottom: 4 },
-  emptySub:   { fontSize: 13, color: MUTED },
+  emptyWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 80,
+  },
+  emptyText: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    color: MUTED,
+    marginBottom: 4,
+  },
+  emptySub: { fontSize: 13, color: MUTED },
 
   // Bubbles
-  bubbleMax: { maxWidth: '78%' },
-  bubbleAvatar: { width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(201,150,63,0.5)', borderWidth: 1,
-    borderColor: 'rgba(201,150,63,0.4)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  bubbleMax: { maxWidth: "78%" },
+  bubbleAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(201,150,63,0.5)",
+    borderWidth: 1,
+    borderColor: "rgba(201,150,63,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
 
-  bubbleAvatarText:{ fontSize: 13, fontFamily: 'Inter_700Bold', color: WHITE },
-  bubbleName: { fontSize: 11, fontFamily: 'Inter_600SemiBold', color: GOLD,
-                marginBottom: 3, paddingHorizontal: 4 },
-  bubble:     { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, maxWidth: '100%' },
+  bubbleAvatarText: { fontSize: 13, fontFamily: "Inter_700Bold", color: WHITE },
+  bubbleName: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: GOLD,
+    marginBottom: 3,
+    paddingHorizontal: 4,
+  },
+  bubble: {
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    maxWidth: "100%",
+  },
   bubbleMine: { borderBottomRightRadius: 4 },
-  bubbleOther:{ backgroundColor: SURFACE, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: BORDER },
-  bubbleMineText:  { fontSize: 14, color: '#0A0F0D', lineHeight: 20, fontFamily: 'Inter_500Medium' },
+  bubbleOther: {
+    backgroundColor: SURFACE,
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  bubbleMineText: {
+    fontSize: 14,
+    color: "#0A0F0D",
+    lineHeight: 20,
+    fontFamily: "Inter_500Medium",
+  },
   bubbleOtherText: { fontSize: 14, color: WHITE, lineHeight: 20 },
-  bubbleTime: { fontSize: 10, color: MUTED, marginTop: 3, paddingHorizontal: 4 },
+  bubbleTime: {
+    fontSize: 10,
+    color: MUTED,
+    marginTop: 3,
+    paddingHorizontal: 4,
+  },
 
   // Attachment inside bubble
   attachmentImage: {
-    width: 220, height: 160, borderRadius: 12, marginHorizontal: -4,
-  },
-  fileCard: {
-    flexDirection: 'row-reverse', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
+    width: 220,
+    height: 160,
+    borderRadius: 12,
     marginHorizontal: -4,
   },
-  fileCardMine: { backgroundColor: 'rgba(0,0,0,0.12)' },
-  fileName: { flex: 1, fontSize: 13, fontFamily: 'Inter_500Medium', textAlign: 'right' },
+  fileCard: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginHorizontal: -4,
+  },
+  fileCardMine: { backgroundColor: "rgba(0,0,0,0.12)" },
+  fileName: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    textAlign: "right",
+  },
 
   // Input area
   inputArea: {
-    backgroundColor: 'rgba(10,15,13,0.98)',
-    borderTopWidth: 1, borderTopColor: BORDER,
+    backgroundColor: "rgba(10,15,13,0.98)",
+    borderTopWidth: 1,
+    borderTopColor: BORDER,
   },
 
   // Attachment preview strip
   previewBar: {
-    flexDirection: 'row-reverse', alignItems: 'center', gap: 10,
-    paddingHorizontal: 14, paddingVertical: 10,
-    borderBottomWidth: 1, borderBottomColor: BORDER,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: BORDER,
   },
   previewImage: {
-    width: 48, height: 48, borderRadius: 10, flexShrink: 0,
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    flexShrink: 0,
   },
   previewFileIcon: {
-    width: 48, height: 48, borderRadius: 10, flexShrink: 0,
-    backgroundColor: 'rgba(0,230,118,0.1)',
-    alignItems: 'center', justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    flexShrink: 0,
+    backgroundColor: "rgba(0,230,118,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   previewName: {
-    flex: 1, fontSize: 13, color: WHITE, textAlign: 'right',
-    fontFamily: 'Inter_400Regular',
+    flex: 1,
+    fontSize: 13,
+    color: WHITE,
+    textAlign: "right",
+    fontFamily: "Inter_400Regular",
   },
   previewRemove: { padding: 4, flexShrink: 0 },
 
   // Input bar row
   inputBar: {
-    flexDirection: 'row-reverse', alignItems: 'flex-end', gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10,
+    flexDirection: "row-reverse",
+    alignItems: "flex-end",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   attachBtn: {
-    width: 42, height: 42, borderRadius: 21,
-    backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: SURFACE,
+    borderWidth: 1,
+    borderColor: BORDER,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   input: {
-    flex: 1, backgroundColor: SURFACE, borderRadius: 22,
-    borderWidth: 1, borderColor: BORDER,
-    paddingHorizontal: 16, paddingVertical: 10,
-    fontSize: 14, color: WHITE, maxHeight: 120,
+    flex: 1,
+    backgroundColor: SURFACE,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: BORDER,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: WHITE,
+    maxHeight: 120,
   },
   sendBtn: {
-    width: 42, height: 42, borderRadius: 21,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: NEON,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-    shadowColor: NEON, shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.5, shadowRadius: 8, elevation: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    shadowColor: NEON,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  sendBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.1)', shadowOpacity: 0 },
+  sendBtnDisabled: {
+    backgroundColor: "rgba(255,255,255,0.1)",
+    shadowOpacity: 0,
+  },
 });

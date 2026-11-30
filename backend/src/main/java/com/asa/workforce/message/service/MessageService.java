@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -128,6 +127,7 @@ public class MessageService {
             if (!ALLOWED_ATTACHMENT_EXTENSIONS.contains(extension)) {
                 throw new IllegalArgumentException("Unsupported attachment extension");
             }
+            // Check the file contents as well as its name and reported type.
             attachmentValidator.validate(file, extension);
             if (safeName.length() > 120) safeName = safeName.substring(safeName.length() - 120);
             storedFilename     = UUID.randomUUID() + "_" + safeName;
@@ -163,6 +163,7 @@ public class MessageService {
         Employee actor = findEmployee(nationalId);
         Message message = messageRepository.findByAttachmentPath(filename)
                 .orElseThrow(() -> new NoSuchElementException("Attachment not found"));
+        // Knowing a filename does not give permission to download it. Check access first.
         requireVisible(actor, message);
         var stored = attachments.findById(filename);
         if (stored.isPresent()) return new org.springframework.core.io.ByteArrayResource(stored.get().getContent());
@@ -197,10 +198,19 @@ public class MessageService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private UUID departmentId(Employee e) { return e.getDepartment() == null ? null : e.getDepartment().getId(); }
+    private UUID departmentId(Employee employee) {
+        if (employee.getDepartment() == null) {
+            return null;
+        }
+        return employee.getDepartment().getId();
+    }
 
-    private boolean management(Employee e) {
-        return (e.getRole() == Employee.Role.SYSTEM_ADMIN || e.getRoles().contains(Employee.Role.SYSTEM_ADMIN)) || (e.getRole() == Employee.Role.MAIN_MANAGER || e.getRoles().contains(Employee.Role.MAIN_MANAGER));
+    private boolean management(Employee employee) {
+        boolean isSystemAdmin = employee.getRole() == Employee.Role.SYSTEM_ADMIN
+                || employee.getRoles().contains(Employee.Role.SYSTEM_ADMIN);
+        boolean isMainManager = employee.getRole() == Employee.Role.MAIN_MANAGER
+                || employee.getRoles().contains(Employee.Role.MAIN_MANAGER);
+        return isSystemAdmin || isMainManager;
     }
 
     private void requireVisible(Employee actor, Message message) {

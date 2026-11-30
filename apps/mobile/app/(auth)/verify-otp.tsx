@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,38 +8,39 @@ import {
   Alert,
   Platform,
   StatusBar,
-} from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
-import colors from '@/constants/colors';
-import { authApi, ApiError } from '@/services/api';
+} from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import colors from "@/constants/colors";
+import { authApi, ApiError } from "@/services/api";
 
 const { light, government } = colors;
 
 const GREEN_DARK = government.navyDark;
-const GREEN_MID  = government.navy;
-const GOLD       = government.gold;
-const CREAM      = light.background;
-const WHITE      = light.card;
-const TEXT       = light.text;
-const MUTED      = light.mutedForeground;
-const BORDER     = light.border;
+const GREEN_MID = government.navy;
+const GOLD = government.gold;
+const CREAM = light.background;
+const WHITE = light.card;
+const TEXT = light.text;
+const MUTED = light.mutedForeground;
+const BORDER = light.border;
 
 const OTP_LENGTH = 6;
 
 export default function VerifyOtpScreen() {
   const insets = useSafeAreaInsets();
-  const topPad    = Platform.OS === 'web' ? 67 : insets.top;
-  const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   const { nationalId, maskedPhone } = useLocalSearchParams<{
     nationalId: string;
     maskedPhone?: string;
   }>();
 
-  const [otp, setOtp] = useState('');
+  // Keep the values this screen needs to remember, such as form input.
+  const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendLoading, setResendLoading] = useState(false);
@@ -58,24 +59,27 @@ export default function VerifyOtpScreen() {
   const handleVerify = async () => {
     if (otp.length !== OTP_LENGTH) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Incomplete Code', 'Please enter the full 6-digit code.');
+      Alert.alert("Incomplete Code", "Please enter the full 6-digit code.");
       return;
     }
     if (!nationalId) {
-      Alert.alert('Error', 'Session expired. Please register again.');
-      router.replace('/(auth)/register');
+      Alert.alert("Error", "Session expired. Please register again.");
+      router.replace("/(auth)/register");
       return;
     }
     setLoading(true);
     try {
       await authApi.verifyOtp({ nationalId, otpCode: otp });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace({ pathname: '/(auth)/waiting', params: { nationalId } });
+      router.replace({ pathname: "/(auth)/waiting", params: { nationalId } });
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const msg = err instanceof ApiError ? err.message : 'Verification failed. Please try again.';
-      Alert.alert('Verification Error', msg);
-      setOtp('');
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Verification failed. Please try again.";
+      Alert.alert("Verification Error", msg);
+      setOtp("");
     } finally {
       setLoading(false);
     }
@@ -105,20 +109,31 @@ export default function VerifyOtpScreen() {
     try {
       await authApi.resendOtp(nationalId);
       startResendCooldown();
-      Alert.alert('Code Sent', 'A new verification code has been sent to your phone.');
+      Alert.alert(
+        "Code Sent",
+        "A new verification code has been sent to your phone.",
+      );
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Could not resend the code. Please try again.';
-      Alert.alert('Resend Failed', msg);
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Could not resend the code. Please try again.";
+      Alert.alert("Resend Failed", msg);
     } finally {
       setResendLoading(false);
     }
   };
 
   // Render OTP digit boxes
-  const digits = otp.split('').concat(Array(OTP_LENGTH - otp.length).fill(''));
+  const digits = otp.split("").concat(Array(OTP_LENGTH - otp.length).fill(""));
 
   return (
-    <View style={[styles.container, { paddingTop: topPad, paddingBottom: bottomPad + 24 }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: topPad, paddingBottom: bottomPad + 24 },
+      ]}
+    >
       <StatusBar barStyle="dark-content" backgroundColor={CREAM} />
 
       {/* Icon */}
@@ -131,8 +146,8 @@ export default function VerifyOtpScreen() {
       <Text style={styles.description}>
         {maskedPhone
           ? `We sent a 6-digit code to ${maskedPhone}`
-          : 'We sent a 6-digit verification code to your phone.'}
-        {'\n'}أرسلنا رمز تحقق مكون من 6 أرقام إلى هاتفك.
+          : "We sent a 6-digit verification code to your phone."}
+        {"\n"}أرسلنا رمز تحقق مكون من 6 أرقام إلى هاتفك.
       </Text>
 
       {/* OTP digit display — white card */}
@@ -151,7 +166,7 @@ export default function VerifyOtpScreen() {
                 i === otp.length ? styles.digitBoxActive : null,
               ]}
             >
-              <Text style={styles.digitText}>{digit || ''}</Text>
+              <Text style={styles.digitText}>{digit || ""}</Text>
             </View>
           ))}
         </TouchableOpacity>
@@ -163,7 +178,7 @@ export default function VerifyOtpScreen() {
         style={styles.hiddenInput}
         value={otp}
         onChangeText={(t) => {
-          const cleaned = t.replace(/\D/g, '').slice(0, OTP_LENGTH);
+          const cleaned = t.replace(/\D/g, "").slice(0, OTP_LENGTH);
           setOtp(cleaned);
           if (cleaned.length === OTP_LENGTH) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -177,14 +192,17 @@ export default function VerifyOtpScreen() {
 
       {/* Verify button */}
       <TouchableOpacity
-        style={[styles.verifyBtn, (loading || otp.length !== OTP_LENGTH) && styles.verifyBtnDisabled]}
+        style={[
+          styles.verifyBtn,
+          (loading || otp.length !== OTP_LENGTH) && styles.verifyBtnDisabled,
+        ]}
         onPress={handleVerify}
         disabled={loading || otp.length !== OTP_LENGTH}
         activeOpacity={0.82}
         testID="btn-verify"
       >
         <Text style={styles.verifyBtnText}>
-          {loading ? 'Verifying...' : 'Verify Account — تحقق'}
+          {loading ? "Verifying..." : "Verify Account — تحقق"}
         </Text>
       </TouchableOpacity>
 
@@ -196,8 +214,17 @@ export default function VerifyOtpScreen() {
           disabled={resendCooldown > 0 || resendLoading}
           testID="btn-resend"
         >
-          <Text style={[styles.resendBtn, (resendCooldown > 0 || resendLoading) && styles.resendBtnDisabled]}>
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : resendLoading ? 'Sending...' : 'Resend'}
+          <Text
+            style={[
+              styles.resendBtn,
+              (resendCooldown > 0 || resendLoading) && styles.resendBtnDisabled,
+            ]}
+          >
+            {resendCooldown > 0
+              ? `Resend in ${resendCooldown}s`
+              : resendLoading
+                ? "Sending..."
+                : "Resend"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -205,7 +232,9 @@ export default function VerifyOtpScreen() {
       {/* Security note */}
       <View style={styles.securityNote}>
         <Ionicons name="time-outline" size={13} color={MUTED} />
-        <Text style={styles.securityText}>{'  '}Code expires in 5 minutes · الرمز ينتهي خلال 5 دقائق</Text>
+        <Text style={styles.securityText}>
+          {"  "}Code expires in 5 minutes · الرمز ينتهي خلال 5 دقائق
+        </Text>
       </View>
     </View>
   );
@@ -216,42 +245,42 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: CREAM,
     paddingHorizontal: 32,
-    alignItems: 'center',
+    alignItems: "center",
   },
   iconBox: {
     width: 80,
     height: 80,
     borderRadius: 99,
     backgroundColor: GREEN_MID,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 24,
     marginTop: 24,
     shadowColor: GREEN_DARK,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 4,
   },
   title: {
     fontSize: 22,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: "Inter_700Bold",
     color: TEXT,
-    textAlign: 'center',
+    textAlign: "center",
   },
   titleAr: {
     fontSize: 15,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: "Inter_400Regular",
     color: MUTED,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: 4,
     marginBottom: 16,
   },
   description: {
     fontSize: 14,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: "Inter_400Regular",
     color: MUTED,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 20,
     marginBottom: 28,
   },
@@ -261,17 +290,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER,
     padding: 20,
-    width: '100%',
-    alignItems: 'center',
+    width: "100%",
+    alignItems: "center",
     marginBottom: 8,
     shadowColor: GREEN_DARK,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 4,
   },
   otpContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
   },
   digitBox: {
@@ -281,12 +310,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: BORDER,
     backgroundColor: CREAM,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   digitBoxFilled: {
     borderColor: GREEN_MID,
-    backgroundColor: 'rgba(13,107,63,0.06)',
+    backgroundColor: "rgba(13,107,63,0.06)",
   },
   digitBoxActive: {
     borderColor: GOLD,
@@ -294,11 +323,11 @@ const styles = StyleSheet.create({
   },
   digitText: {
     fontSize: 22,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: "Inter_700Bold",
     color: TEXT,
   },
   hiddenInput: {
-    position: 'absolute',
+    position: "absolute",
     opacity: 0,
     height: 1,
     width: 1,
@@ -307,12 +336,12 @@ const styles = StyleSheet.create({
     backgroundColor: GREEN_MID,
     borderRadius: 14,
     paddingVertical: 16,
-    alignItems: 'center',
-    width: '100%',
+    alignItems: "center",
+    width: "100%",
     marginTop: 24,
     shadowColor: GREEN_DARK,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 4,
   },
@@ -321,36 +350,36 @@ const styles = StyleSheet.create({
   },
   verifyBtnText: {
     fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: "Inter_600SemiBold",
     color: WHITE,
   },
   resendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: 16,
   },
   resendLabel: {
     fontSize: 13,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: "Inter_400Regular",
     color: MUTED,
   },
   resendBtn: {
     fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: "Inter_600SemiBold",
     color: GOLD,
   },
   resendBtnDisabled: {
     color: MUTED,
   },
   securityNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: 32,
   },
   securityText: {
     fontSize: 12,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: "Inter_400Regular",
     color: MUTED,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

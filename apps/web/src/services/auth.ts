@@ -1,10 +1,10 @@
-export type EmployeeRole = 
-  | 'SYSTEM_ADMIN' 
-  | 'MAIN_MANAGER' 
-  | 'DEPARTMENT_MANAGER' 
-  | 'WEEKEND_MANAGER' 
-  | 'RESPONSIBLE_OFFICER' 
-  | 'EMPLOYEE';
+export type EmployeeRole =
+  | "SYSTEM_ADMIN"
+  | "MAIN_MANAGER"
+  | "DEPARTMENT_MANAGER"
+  | "WEEKEND_MANAGER"
+  | "RESPONSIBLE_OFFICER"
+  | "EMPLOYEE";
 
 export interface Session {
   token: string;
@@ -17,9 +17,10 @@ export interface Session {
   mustChangePassword?: boolean;
 }
 
+// Read the token expiry for the interface. Only the backend verifies the token signature.
 const parseJwt = (token: string) => {
   try {
-    return JSON.parse(atob(token.split('.')[1]));
+    return JSON.parse(atob(token.split(".")[1]));
   } catch (e) {
     return null;
   }
@@ -33,16 +34,36 @@ export const isTokenExpired = (token: string): boolean => {
 
 // Tokens live in memory only. The refresh credential is an HttpOnly cookie.
 let currentSession: Session | null = null;
-for (const key of ['asa_jwt', 'asa_refresh', 'asa_role', 'asa_roles', 'asa_name', 'asa_eid', 'asa_department_name_ar']) {
+// Remove tokens left in browser storage by older app versions.
+for (const key of [
+  "asa_jwt",
+  "asa_refresh",
+  "asa_role",
+  "asa_roles",
+  "asa_name",
+  "asa_eid",
+  "asa_department_name_ar",
+]) {
   localStorage.removeItem(key);
 }
-export const saveSession = (session: Session) => { currentSession = { ...session, refreshToken: '' }; };
-export const loadSession = (): Session | null => currentSession;
-export const clearSession = () => { currentSession = null; };
+export function saveSession(session: Session): void {
+  // The server keeps the refresh token in a cookie that JavaScript cannot read.
+  currentSession = { ...session, refreshToken: "" };
+}
+export function loadSession(): Session | null {
+  return currentSession;
+}
+export function clearSession(): void {
+  currentSession = null;
+}
 export const updateTokens = (token: string, _refreshToken?: string) => {
-  if (currentSession) currentSession = { ...currentSession, token, refreshToken: '' };
+  if (currentSession)
+    currentSession = { ...currentSession, token, refreshToken: "" };
 };
 
-export const hasAnyRole = (roles: EmployeeRole[], allowedRoles: string[]): boolean => {
-  return roles.some(r => allowedRoles.includes(r));
+export const hasAnyRole = (
+  roles: EmployeeRole[],
+  allowedRoles: string[],
+): boolean => {
+  return roles.some((role) => allowedRoles.includes(role));
 };

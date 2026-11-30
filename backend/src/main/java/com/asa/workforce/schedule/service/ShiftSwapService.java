@@ -15,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,7 +33,7 @@ public class ShiftSwapService {
     // ── Employee: submit a swap request ──────────────────────────────────────
 
     @Transactional
-    public SwapRequestDto createRequest(String nationalId, CreateSwapRequest req, HttpServletRequest httpReq) {
+    public SwapRequestDto createRequest(String nationalId, CreateSwapRequest req, HttpServletRequest httpRequest) {
         Employee requester = findEmployee(nationalId);
         Employee target    = employeeRepository.findById(req.getTargetEmployeeId())
                 .orElseThrow(() -> new IllegalArgumentException("Target employee not found"));
@@ -54,7 +53,7 @@ public class ShiftSwapService {
 
         swap = swapRepository.save(swap);
         auditService.log("SHIFT_SWAP_REQUEST", requester,
-                Map.of("targetId", target.getId().toString(), "myWeek", req.getMyWeekStart().toString()), httpReq);
+                Map.of("targetId", target.getId().toString(), "myWeek", req.getMyWeekStart().toString()), httpRequest);
         return toDto(swap);
     }
 
@@ -62,8 +61,8 @@ public class ShiftSwapService {
 
     @Transactional(readOnly = true)
     public List<SwapRequestDto> getMyRequests(String nationalId) {
-        Employee emp = findEmployee(nationalId);
-        return swapRepository.findByParticipant(emp.getId()).stream()
+        Employee employee = findEmployee(nationalId);
+        return swapRepository.findByParticipant(employee.getId()).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
     }
@@ -80,7 +79,7 @@ public class ShiftSwapService {
     // ── Admin: approve (swaps the schedules) ─────────────────────────────────
 
     @Transactional
-    public SwapRequestDto approve(UUID swapId, String adminNationalId, String notes, HttpServletRequest httpReq) {
+    public SwapRequestDto approve(UUID swapId, String adminNationalId, String notes, HttpServletRequest httpRequest) {
         ShiftSwapRequest swap = findSwap(swapId);
         Employee admin = findEmployee(adminNationalId);
 
@@ -102,14 +101,14 @@ public class ShiftSwapService {
         swap = swapRepository.save(swap);
 
         auditService.log("SHIFT_SWAP_APPROVED", admin,
-                Map.of("swapId", swapId.toString()), httpReq);
+                Map.of("swapId", swapId.toString()), httpRequest);
         return toDto(swap);
     }
 
     // ── Admin: reject ─────────────────────────────────────────────────────────
 
     @Transactional
-    public SwapRequestDto reject(UUID swapId, String adminNationalId, String notes, HttpServletRequest httpReq) {
+    public SwapRequestDto reject(UUID swapId, String adminNationalId, String notes, HttpServletRequest httpRequest) {
         ShiftSwapRequest swap = findSwap(swapId);
         Employee admin = findEmployee(adminNationalId);
 
@@ -119,7 +118,7 @@ public class ShiftSwapService {
         swap = swapRepository.save(swap);
 
         auditService.log("SHIFT_SWAP_REJECTED", admin,
-                Map.of("swapId", swapId.toString()), httpReq);
+                Map.of("swapId", swapId.toString()), httpRequest);
         return toDto(swap);
     }
 

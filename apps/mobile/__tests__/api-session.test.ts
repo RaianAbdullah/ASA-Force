@@ -32,7 +32,7 @@ jest.mock('../services/auth', () => ({
 
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
-import { authApi, setSessionExpiredCallback } from '../services/api';
+import { authApi, adminApi, setSessionExpiredCallback } from '../services/api';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -85,6 +85,14 @@ describe('api.ts — silent refresh and session-expired behaviour', () => {
 
     sessionExpiredSpy.mockReset();
     setSessionExpiredCallback(sessionExpiredSpy);
+  });
+
+  it('includes the selected department in account approval', async () => {
+    mockFetch.mockResolvedValueOnce(fetchOk(okEnvelope({ newStatus: 'ACTIVE' })));
+    await adminApi.approve('employee-1', 'department-1');
+    const [url, options] = mockFetch.mock.calls[0];
+    expect(url).toMatch(/registrations\/employee-1\/approve$/);
+    expect(JSON.parse(options.body)).toEqual({ departmentId: 'department-1' });
   });
 
   // ── 1. authApi.logout ───────────────────────────────────────────────────────

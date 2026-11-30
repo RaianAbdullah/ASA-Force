@@ -43,26 +43,26 @@ public class ScheduleService {
 
     @Transactional(readOnly = true)
     public Optional<ScheduleDto> getCurrentSchedule(String nationalId) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         LocalDate today    = LocalDate.now(java.time.ZoneId.of("Asia/Riyadh"));
         LocalDate weekAgo  = today.minusDays(7);
 
         return scheduleRepository
-                .findCurrentForEmployee(emp.getId(), today, weekAgo)
+                .findCurrentForEmployee(employee.getId(), today, weekAgo)
                 .map(s -> toDto(s, today));
     }
 
     @Transactional(readOnly = true)
     public List<ScheduleDto> getUpcomingSchedules(String nationalId) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Riyadh"));
         // Show schedules from 2 weeks ago up to current
         return scheduleRepository.findAll().stream()
-                .filter(s -> s.getEmployee().getId().equals(emp.getId()))
+                .filter(s -> s.getEmployee().getId().equals(employee.getId()))
                 .filter(s -> !s.getWeekStart().isBefore(today.minusWeeks(2)))
                 .sorted((a, b) -> b.getWeekStart().compareTo(a.getWeekStart()))
                 .limit(8)
@@ -75,17 +75,17 @@ public class ScheduleService {
     @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'MAIN_MANAGER', 'DEPARTMENT_MANAGER', 'WEEKEND_MANAGER')")
     @Transactional
     public ScheduleDto createSchedule(CreateScheduleRequest req, String creatorNationalId) {
-        Employee emp = employeeRepository.findById(req.getEmployeeId())
+        Employee employee = employeeRepository.findById(req.getEmployeeId())
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
         Employee creator = employeeRepository.findByNationalId(creatorNationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Creator not found"));
 
-        requireScope(creator, emp, req.isWeekendDuty());
+        requireScope(creator, employee, req.isWeekendDuty());
         if (!req.getShiftEnd().isAfter(req.getShiftStart())) throw new IllegalArgumentException("Only same-day shifts are supported; end must follow start");
         if (req.getWeekStart().getDayOfWeek()!=DayOfWeek.SUNDAY) throw new IllegalArgumentException("Schedule week must start on Sunday");
         // weekStart must be a Sunday (Saudi work-week starts Sunday) or Monday
         WeeklySchedule schedule = WeeklySchedule.builder()
-                .employee(emp)
+                .employee(employee)
                 .weekStart(req.getWeekStart())
                 .workDays(req.getWorkDays().toUpperCase())
                 .shiftStart(req.getShiftStart())
@@ -96,7 +96,7 @@ public class ScheduleService {
                 .build();
 
         schedule.parsedWorkDays(); // reject invalid day abbreviations
-        scheduleRepository.findByEmployeeIdAndWeekStart(emp.getId(), req.getWeekStart()).ifPresent(existing -> schedule.setId(existing.getId()));
+        scheduleRepository.findByEmployeeIdAndWeekStart(employee.getId(), req.getWeekStart()).ifPresent(existing -> schedule.setId(existing.getId()));
         return toDto(scheduleRepository.save(schedule), LocalDate.now(java.time.ZoneId.of("Asia/Riyadh")));
     }
 

@@ -1,17 +1,12 @@
 package com.asa.workforce.audit;
 
-import com.asa.workforce.entity.AuditLog;
 import com.asa.workforce.entity.Employee;
-import com.asa.workforce.repository.AuditLogRepository;
-import com.asa.workforce.repository.EmployeeRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.UUID;

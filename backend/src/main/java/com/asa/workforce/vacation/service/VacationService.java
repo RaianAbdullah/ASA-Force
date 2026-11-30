@@ -37,9 +37,9 @@ public class VacationService {
 
     @Transactional
     public VacationRequestDto submit(String nationalId, SubmitVacationRequest req) {
-        Employee emp = findEmployee(nationalId);
+        Employee employee = findEmployee(nationalId);
 
-        if (emp.getStatus() != Employee.Status.ACTIVE) {
+        if (employee.getStatus() != Employee.Status.ACTIVE) {
             throw new IllegalStateException("Only active employees can submit vacation requests");
         }
         if (req.getStartDate().isBefore(LocalDate.now())) {
@@ -52,7 +52,7 @@ public class VacationService {
         // Check vacation balance before saving
         int year = LocalDate.now().getYear();
         long requestedDays = req.getEndDate().toEpochDay() - req.getStartDate().toEpochDay() + 1;
-        VacationBalanceDto balance = computeBalance(emp, year);
+        VacationBalanceDto balance = computeBalance(employee, year);
         if (requestedDays > balance.getDaysRemaining()) {
             throw new IllegalArgumentException(
                     "Insufficient vacation balance. Requested: " + requestedDays +
@@ -60,7 +60,7 @@ public class VacationService {
         }
 
         VacationRequest vr = VacationRequest.builder()
-                .employee(emp)
+                .employee(employee)
                 .startDate(req.getStartDate())
                 .endDate(req.getEndDate())
                 .reason(req.getReason())
@@ -74,17 +74,17 @@ public class VacationService {
 
     @Transactional(readOnly = true)
     public List<VacationRequestDto> getMyRequests(String nationalId) {
-        Employee emp = findEmployee(nationalId);
-        return vacationRepository.findByEmployeeIdOrderByCreatedAtDesc(emp.getId())
+        Employee employee = findEmployee(nationalId);
+        return vacationRepository.findByEmployeeIdOrderByCreatedAtDesc(employee.getId())
                 .stream().map(this::toDto).toList();
     }
 
     @Transactional
     public void cancel(String nationalId, UUID requestId) {
-        Employee emp = findEmployee(nationalId);
+        Employee employee = findEmployee(nationalId);
         VacationRequest vr = findRequest(requestId);
 
-        if (!vr.getEmployee().getId().equals(emp.getId())) {
+        if (!vr.getEmployee().getId().equals(employee.getId())) {
             throw new SecurityException("Request does not belong to this employee");
         }
         if (vr.getStatus() != VacationStatus.PENDING_DEPT_MANAGER) {
@@ -223,21 +223,21 @@ public class VacationService {
 
     @Transactional(readOnly = true)
     public VacationBalanceDto getBalance(String nationalId) {
-        Employee emp = findEmployee(nationalId);
+        Employee employee = findEmployee(nationalId);
         int year = LocalDate.now().getYear();
-        return computeBalance(emp, year);
+        return computeBalance(employee, year);
     }
 
-    private VacationBalanceDto computeBalance(Employee emp, int year) {
+    private VacationBalanceDto computeBalance(Employee employee, int year) {
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to   = LocalDate.of(year, 12, 31);
 
-        int daysUsed = vacationRepository.findApprovedInRange(emp.getId(), from, to)
+        int daysUsed = vacationRepository.findApprovedInRange(employee.getId(), from, to)
                 .stream()
                 .mapToInt(v -> (int)(v.getEndDate().toEpochDay() - v.getStartDate().toEpochDay() + 1))
                 .sum();
 
-        int daysAllowed   = emp.getVacationDaysPerYear();
+        int daysAllowed   = employee.getVacationDaysPerYear();
         int daysRemaining = Math.max(daysAllowed - daysUsed, 0);
 
         return VacationBalanceDto.builder()
@@ -281,17 +281,17 @@ public class VacationService {
     // ── DTO mapping ───────────────────────────────────────────────────────────
 
     private VacationRequestDto toDto(VacationRequest vr) {
-        Employee emp      = vr.getEmployee();
+        Employee employee      = vr.getEmployee();
         Employee deptRev  = vr.getDeptReviewedBy();
         Employee finalRev = vr.getReviewedBy();
 
-        String deptNameAr = (emp.getDepartment() != null) ? emp.getDepartment().getNameAr() : null;
+        String deptNameAr = (employee.getDepartment() != null) ? employee.getDepartment().getNameAr() : null;
         int totalDays = (int) (vr.getEndDate().toEpochDay() - vr.getStartDate().toEpochDay() + 1);
 
         return VacationRequestDto.builder()
                 .id(vr.getId())
-                .employeeId(emp.getId())
-                .employeeNameAr(emp.getFirstNameAr() + " " + emp.getLastNameAr())
+                .employeeId(employee.getId())
+                .employeeNameAr(employee.getFirstNameAr() + " " + employee.getLastNameAr())
                 .departmentNameAr(deptNameAr)
                 .startDate(vr.getStartDate())
                 .endDate(vr.getEndDate())

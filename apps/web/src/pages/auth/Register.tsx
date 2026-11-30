@@ -1,30 +1,47 @@
-import React from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { useLocation } from 'wouter';
-import { authApi } from '@/services/api';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { useMutation } from '@tanstack/react-query';
-import { Loader2, ArrowRight } from 'lucide-react';
-import { Link } from 'wouter';
+import React from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { useLocation } from "wouter";
+import { authApi } from "@/services/api";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { Link } from "wouter";
 
-const registerSchema = z.object({
-  nationalId: z.string().regex(/^\d{10}$/, 'رقم الهوية يجب أن يتكون من 10 أرقام'),
-  firstNameAr: z.string().min(2, 'الاسم الأول مطلوب باللغة العربية'),
-  middleNameAr: z.string().optional(),
-  lastNameAr: z.string().min(2, 'الاسم الأخير مطلوب باللغة العربية'),
-  phoneNumber: z.string().regex(/^\+?[0-9]{9,15}$/, 'رقم الجوال غير صحيح'),
-  password: z.string().min(12, 'كلمة المرور يجب أن تكون 12 حرفاً على الأقل'),
-  confirmPassword: z.string()
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "كلمات المرور غير متطابقة",
-  path: ["confirmPassword"],
-});
+const registerSchema = z
+  .object({
+    nationalId: z
+      .string()
+      .regex(/^\d{10}$/, "رقم الهوية يجب أن يتكون من 10 أرقام"),
+    firstNameAr: z.string().min(2, "الاسم الأول مطلوب باللغة العربية"),
+    middleNameAr: z.string().optional(),
+    lastNameAr: z.string().min(2, "الاسم الأخير مطلوب باللغة العربية"),
+    phoneNumber: z.string().regex(/^\+?[0-9]{9,15}$/, "رقم الجوال غير صحيح"),
+    password: z.string().min(12, "كلمة المرور يجب أن تكون 12 حرفاً على الأقل"),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "كلمات المرور غير متطابقة",
+    path: ["confirmPassword"],
+  });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
@@ -35,16 +52,17 @@ export const Register: React.FC = () => {
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      nationalId: '',
-      firstNameAr: '',
-      middleNameAr: '',
-      lastNameAr: '',
-      phoneNumber: '',
-      password: '',
-      confirmPassword: ''
-    }
+      nationalId: "",
+      firstNameAr: "",
+      middleNameAr: "",
+      lastNameAr: "",
+      phoneNumber: "",
+      password: "",
+      confirmPassword: "",
+    },
   });
 
+  // Send a change to the server, then handle success or show an error.
   const registerMutation = useMutation({
     mutationFn: (data: RegisterFormValues) => {
       const { confirmPassword, ...apiData } = data;
@@ -52,18 +70,18 @@ export const Register: React.FC = () => {
     },
     onSuccess: (_, variables) => {
       toast({
-        title: 'تم التسجيل بنجاح',
-        description: 'تم إرسال رمز التحقق إلى رقم جوالك',
+        title: "تم التسجيل بنجاح",
+        description: "تم إرسال رمز التحقق إلى رقم جوالك",
       });
       setLocation(`/verify-otp?nationalId=${variables.nationalId}`);
     },
     onError: (error: any) => {
       toast({
-        title: 'فشل التسجيل',
-        description: error.message || 'حدث خطأ أثناء التسجيل',
-        variant: 'destructive'
+        title: "فشل التسجيل",
+        description: error.message || "حدث خطأ أثناء التسجيل",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const onSubmit = (data: RegisterFormValues) => {
@@ -79,12 +97,19 @@ export const Register: React.FC = () => {
       <div className="w-full max-w-xl p-4 relative z-10">
         <Card className="border-border bg-card/60 backdrop-blur-xl shadow-2xl">
           <CardHeader className="space-y-2 text-center pb-8">
-            <CardTitle className="text-2xl font-bold tracking-tight">إنشاء حساب جديد</CardTitle>
-            <CardDescription>أدخل بياناتك الشخصية للتسجيل في النظام</CardDescription>
+            <CardTitle className="text-2xl font-bold tracking-tight">
+              إنشاء حساب جديد
+            </CardTitle>
+            <CardDescription>
+              أدخل بياناتك الشخصية للتسجيل في النظام
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="space-y-6"
+              >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -93,7 +118,11 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>الاسم الأول</FormLabel>
                         <FormControl>
-                          <Input placeholder="الاسم الأول" className="bg-black/20" {...field} />
+                          <Input
+                            placeholder="الاسم الأول"
+                            className="bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -106,7 +135,11 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>اسم الأب (اختياري)</FormLabel>
                         <FormControl>
-                          <Input placeholder="اسم الأب" className="bg-black/20" {...field} />
+                          <Input
+                            placeholder="اسم الأب"
+                            className="bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -119,7 +152,11 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>الاسم الأخير</FormLabel>
                         <FormControl>
-                          <Input placeholder="الاسم الأخير" className="bg-black/20" {...field} />
+                          <Input
+                            placeholder="الاسم الأخير"
+                            className="bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -132,7 +169,12 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>رقم الهوية الوطنية</FormLabel>
                         <FormControl>
-                          <Input placeholder="رقم الهوية" dir="ltr" className="text-right bg-black/20" {...field} />
+                          <Input
+                            placeholder="رقم الهوية"
+                            dir="ltr"
+                            className="text-right bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -145,7 +187,12 @@ export const Register: React.FC = () => {
                       <FormItem className="md:col-span-2">
                         <FormLabel>رقم الجوال</FormLabel>
                         <FormControl>
-                          <Input placeholder="05XXXXXXXX" dir="ltr" className="text-right bg-black/20" {...field} />
+                          <Input
+                            placeholder="05XXXXXXXX"
+                            dir="ltr"
+                            className="text-right bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -158,7 +205,13 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>كلمة المرور</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="••••••••" dir="ltr" className="text-right bg-black/20" {...field} />
+                          <Input
+                            type="password"
+                            placeholder="••••••••"
+                            dir="ltr"
+                            className="text-right bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -171,27 +224,40 @@ export const Register: React.FC = () => {
                       <FormItem>
                         <FormLabel>تأكيد كلمة المرور</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="••••••••" dir="ltr" className="text-right bg-black/20" {...field} />
+                          <Input
+                            type="password"
+                            placeholder="••••••••"
+                            dir="ltr"
+                            className="text-right bg-black/20"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
-                
-                <Button 
-                  type="submit" 
-                  className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]" 
+
+                <Button
+                  type="submit"
+                  className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]"
                   disabled={registerMutation.isPending}
                 >
-                  {registerMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : 'تسجيل حساب'}
+                  {registerMutation.isPending ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    "تسجيل حساب"
+                  )}
                 </Button>
               </form>
             </Form>
 
             <div className="mt-6 text-center text-sm text-muted-foreground">
-              لديك حساب بالفعل؟{' '}
-              <Link href="/login" className="text-primary hover:text-primary/80 font-medium transition-colors">
+              لديك حساب بالفعل؟{" "}
+              <Link
+                href="/login"
+                className="text-primary hover:text-primary/80 font-medium transition-colors"
+              >
                 تسجيل الدخول
               </Link>
             </div>

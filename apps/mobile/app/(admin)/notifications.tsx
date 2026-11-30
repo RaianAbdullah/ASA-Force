@@ -3,38 +3,42 @@
  * Shows push notifications received on this device, stored locally via AsyncStorage.
  * A listener saves incoming notifications automatically while the app is open.
  */
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from "react";
 import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  Alert, RefreshControl, StatusBar,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
-import * as Haptics from 'expo-haptics';
-import colors from '@/constants/colors';
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  RefreshControl,
+  StatusBar,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
+import * as Haptics from "expo-haptics";
+import colors from "@/constants/colors";
 
 const { light, government } = colors;
-const GREEN_DARK = government.navyDark;  // "#0A4D2E"
-const GREEN_MID  = government.navy;      // "#0D6B3F"
-const GOLD       = government.gold;      // "#C9963F"
-const CREAM      = light.background;    // "#F9FAF7"
-const WHITE      = light.card;          // "#FFFFFF"
-const TEXT       = light.text;          // "#1A1F1C"
-const MUTED      = light.mutedForeground; // "#6B7A72"
-const BORDER     = light.border;        // "#E4EBE7"
-const RED        = light.destructive;
+const GREEN_DARK = government.navyDark; // "#0A4D2E"
+const GREEN_MID = government.navy; // "#0D6B3F"
+const CREAM = light.background; // "#F9FAF7"
+const WHITE = light.card; // "#FFFFFF"
+const TEXT = light.text; // "#1A1F1C"
+const MUTED = light.mutedForeground; // "#6B7A72"
+const BORDER = light.border; // "#E4EBE7"
 
-const STORAGE_KEY = '@asa_notification_log';
-const MAX_STORED  = 100;
+const STORAGE_KEY = "@asa_notification_log";
+const MAX_STORED = 100;
 
 interface StoredNotification {
-  id:        string;
-  title:     string;
-  body:      string;
-  receivedAt:string;
-  data?:     Record<string, unknown>;
+  id: string;
+  title: string;
+  body: string;
+  receivedAt: string;
+  data?: Record<string, unknown>;
 }
 
 async function loadNotifications(): Promise<StoredNotification[]> {
@@ -48,7 +52,7 @@ async function loadNotifications(): Promise<StoredNotification[]> {
 
 async function saveNotification(n: StoredNotification): Promise<void> {
   const existing = await loadNotifications();
-  const updated  = [n, ...existing].slice(0, MAX_STORED);
+  const updated = [n, ...existing].slice(0, MAX_STORED);
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 }
 
@@ -58,8 +62,8 @@ async function clearNotifications(): Promise<void> {
 
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
-  const mins   = Math.floor(diffMs / 60000);
-  if (mins < 1)  return 'just now';
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
@@ -67,7 +71,8 @@ function timeAgo(iso: string): string {
 }
 
 export default function NotificationsScreen() {
-  const [items, setItems]       = useState<StoredNotification[]>([]);
+  // Keep the values this screen needs to remember, such as form input.
+  const [items, setItems] = useState<StoredNotification[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const reload = useCallback(async () => {
@@ -78,17 +83,21 @@ export default function NotificationsScreen() {
     reload();
 
     // Listen for notifications received while screen is mounted
-    const sub = Notifications.addNotificationReceivedListener(async (notification) => {
-      const n: StoredNotification = {
-        id:         notification.request.identifier,
-        title:      notification.request.content.title ?? 'Notification',
-        body:       notification.request.content.body  ?? '',
-        receivedAt: new Date().toISOString(),
-        data:       (notification.request.content.data as Record<string, unknown>) ?? {},
-      };
-      await saveNotification(n);
-      setItems(prev => [n, ...prev].slice(0, MAX_STORED));
-    });
+    const sub = Notifications.addNotificationReceivedListener(
+      async (notification) => {
+        const n: StoredNotification = {
+          id: notification.request.identifier,
+          title: notification.request.content.title ?? "Notification",
+          body: notification.request.content.body ?? "",
+          receivedAt: new Date().toISOString(),
+          data:
+            (notification.request.content.data as Record<string, unknown>) ??
+            {},
+        };
+        await saveNotification(n);
+        setItems((prev) => [n, ...prev].slice(0, MAX_STORED));
+      },
+    );
 
     return () => sub.remove();
   }, [reload]);
@@ -100,10 +109,11 @@ export default function NotificationsScreen() {
   };
 
   const confirmClear = () => {
-    Alert.alert('Clear All', 'Delete all stored notifications?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert("Clear All", "Delete all stored notifications?", [
+      { text: "Cancel", style: "cancel" },
       {
-        text: 'Clear All', style: 'destructive',
+        text: "Clear All",
+        style: "destructive",
         onPress: async () => {
           await clearNotifications();
           setItems([]);
@@ -113,7 +123,13 @@ export default function NotificationsScreen() {
     ]);
   };
 
-  const renderItem = ({ item, index }: { item: StoredNotification; index: number }) => {
+  const renderItem = ({
+    item,
+    index,
+  }: {
+    item: StoredNotification;
+    index: number;
+  }) => {
     // First item treated as "unread" with green dot
     const isUnread = index === 0;
     return (
@@ -131,7 +147,7 @@ export default function NotificationsScreen() {
           <Text style={styles.cardData}>
             {Object.entries(item.data)
               .map(([k, v]) => `${k}: ${v}`)
-              .join('  ·  ')}
+              .join("  ·  ")}
           </Text>
         )}
       </View>
@@ -139,7 +155,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
       <StatusBar barStyle="light-content" />
 
       {/* Header — navyDark bg */}
@@ -161,10 +177,16 @@ export default function NotificationsScreen() {
       {/* Cream bg list */}
       <FlatList
         data={items}
-        keyExtractor={item => item.id}
+        keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GREEN_MID} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={GREEN_MID}
+          />
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyIcon}>🔔</Text>
@@ -180,41 +202,113 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root:       { flex: 1, backgroundColor: CREAM },
+  root: { flex: 1, backgroundColor: CREAM },
 
   // Header — navyDark
-  header:     { flexDirection: 'row', alignItems: 'center', gap: 12,
-                padding: 16, paddingBottom: 14, backgroundColor: GREEN_DARK },
-  backBtn:    { padding: 4 },
-  backText:   { color: 'rgba(255,255,255,0.8)', fontSize: 15, fontFamily: 'Inter_500Medium' },
-  title:      { fontSize: 20, fontFamily: 'Inter_700Bold', color: '#fff' },
-  titleAr:    { fontSize: 13, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.7)' },
-  clearBtn:   { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 10,
-                paddingHorizontal: 10, paddingVertical: 6 },
-  clearBtnText: { color: '#fff', fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    paddingBottom: 14,
+    backgroundColor: GREEN_DARK,
+  },
+  backBtn: { padding: 4 },
+  backText: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+  },
+  title: { fontSize: 20, fontFamily: "Inter_700Bold", color: "#fff" },
+  titleAr: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.7)",
+  },
+  clearBtn: {
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.4)",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  clearBtnText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
 
-  list:       { padding: 16, paddingBottom: 60, gap: 10 },
+  list: { padding: 16, paddingBottom: 60, gap: 10 },
 
   // White cards per notification with green unread dot
-  card:       { backgroundColor: WHITE, borderRadius: 16, padding: 16,
-                borderWidth: 1, borderColor: BORDER,
-                shadowColor: GREEN_DARK, shadowOpacity: 0.10, shadowRadius: 16,
-                shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-  cardTop:    { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  card: {
+    backgroundColor: WHITE,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    shadowColor: GREEN_DARK,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
 
   // Green dot for unread
-  unreadDot:  { width: 8, height: 8, borderRadius: 4, backgroundColor: GREEN_MID,
-                marginTop: 4, flexShrink: 0 },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: GREEN_MID,
+    marginTop: 4,
+    flexShrink: 0,
+  },
 
-  cardTitle:  { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: TEXT, marginBottom: 4 },
-  cardBody:   { fontSize: 14, fontFamily: 'Inter_400Regular', color: MUTED, lineHeight: 20 },
-  timeAgo:    { fontSize: 11, fontFamily: 'Inter_400Regular', color: MUTED, minWidth: 60, textAlign: 'right', marginTop: 2 },
-  cardData:   { fontSize: 11, fontFamily: 'Inter_400Regular', color: MUTED,
-                backgroundColor: CREAM, borderRadius: 8,
-                padding: 8, marginTop: 10 },
+  cardTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    color: TEXT,
+    marginBottom: 4,
+  },
+  cardBody: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: MUTED,
+    lineHeight: 20,
+  },
+  timeAgo: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: MUTED,
+    minWidth: 60,
+    textAlign: "right",
+    marginTop: 2,
+  },
+  cardData: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: MUTED,
+    backgroundColor: CREAM,
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 10,
+  },
 
-  empty:      { alignItems: 'center', paddingTop: 80 },
-  emptyIcon:  { fontSize: 56, marginBottom: 16 },
-  emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: MUTED, marginBottom: 8 },
-  emptyBody:  { fontSize: 14, fontFamily: 'Inter_400Regular', color: MUTED, textAlign: 'center', lineHeight: 22, paddingHorizontal: 32 },
+  empty: { alignItems: "center", paddingTop: 80 },
+  emptyIcon: { fontSize: 56, marginBottom: 16 },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: "Inter_600SemiBold",
+    color: MUTED,
+    marginBottom: 8,
+  },
+  emptyBody: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: MUTED,
+    textAlign: "center",
+    lineHeight: 22,
+    paddingHorizontal: 32,
+  },
 });

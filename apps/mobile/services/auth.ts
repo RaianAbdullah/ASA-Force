@@ -11,103 +11,128 @@
  *   asa_name        — Arabic display name
  *   asa_eid         — employee UUID
  */
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 
-const TOKEN_KEY   = 'asa_jwt';
-const REFRESH_KEY = 'asa_refresh';
-const ROLE_KEY    = 'asa_role';
-const ROLES_KEY   = 'asa_roles';
-const NAME_KEY    = 'asa_name';
-const EID_KEY     = 'asa_eid';
+const TOKEN_KEY = "asa_jwt";
+const REFRESH_KEY = "asa_refresh";
+const ROLE_KEY = "asa_role";
+const ROLES_KEY = "asa_roles";
+const NAME_KEY = "asa_name";
+const EID_KEY = "asa_eid";
 
 // ── In-memory fallback for web ────────────────────────────────────────────────
-const memStore: Record<string, string> = {};
+const memoryStorage: Record<string, string> = {};
 
+// Phone builds use secure storage. The browser version keeps values only in memory.
 async function save(key: string, value: string) {
-  if (Platform.OS === 'web') { memStore[key] = value; return; }
+  if (Platform.OS === "web") {
+    memoryStorage[key] = value;
+    return;
+  }
   await SecureStore.setItemAsync(key, value, {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
 
 async function load(key: string): Promise<string | null> {
-  if (Platform.OS === 'web') return memStore[key] ?? null;
+  if (Platform.OS === "web") return memoryStorage[key] ?? null;
   return SecureStore.getItemAsync(key);
 }
 
 async function remove(key: string) {
-  if (Platform.OS === 'web') { delete memStore[key]; return; }
+  if (Platform.OS === "web") {
+    delete memoryStorage[key];
+    return;
+  }
   await SecureStore.deleteItemAsync(key);
 }
 
 // ── Session ──────────────────────────────────────────────────────────────────
 
 export type EmployeeRole =
-  | 'SYSTEM_ADMIN'
-  | 'MAIN_MANAGER'
-  | 'DEPARTMENT_MANAGER'
-  | 'WEEKEND_MANAGER'
-  | 'RESPONSIBLE_OFFICER'
-  | 'EMPLOYEE';
+  | "SYSTEM_ADMIN"
+  | "MAIN_MANAGER"
+  | "DEPARTMENT_MANAGER"
+  | "WEEKEND_MANAGER"
+  | "RESPONSIBLE_OFFICER"
+  | "EMPLOYEE";
 
 export interface Session {
-  token:        string;
+  token: string;
   refreshToken: string;
   /** Primary role (highest-priority in the roles list). */
-  role:         EmployeeRole;
+  role: EmployeeRole;
   /** Full set of assigned roles. */
-  roles:        EmployeeRole[];
-  nameAr:       string;
-  employeeId:   string;
+  roles: EmployeeRole[];
+  nameAr: string;
+  employeeId: string;
 }
 
 /** Returns true if the session has at least one of the given roles. */
-export function hasAnyRole(session: Session | null, ...roles: EmployeeRole[]): boolean {
+export function hasAnyRole(
+  session: Session | null,
+  ...roles: EmployeeRole[]
+): boolean {
   if (!session) return false;
-  return roles.some(r => session.roles.includes(r));
+  for (const role of roles) {
+    if (session.roles.includes(role)) {
+      return true;
+    }
+  }
+  return false;
 }
 
+// Save the login details together so other screens can load the current session.
 export async function saveSession(session: Session): Promise<void> {
+  // Start these independent saves together and wait until they have all finished.
   await Promise.all([
-    save(TOKEN_KEY,   session.token),
+    save(TOKEN_KEY, session.token),
     save(REFRESH_KEY, session.refreshToken),
-    save(ROLE_KEY,    session.role),
-    save(ROLES_KEY,   JSON.stringify(session.roles)),
-    save(NAME_KEY,    session.nameAr),
-    save(EID_KEY,     session.employeeId),
+    save(ROLE_KEY, session.role),
+    save(ROLES_KEY, JSON.stringify(session.roles)),
+    save(NAME_KEY, session.nameAr),
+    save(EID_KEY, session.employeeId),
   ]);
 }
 
 /** Updates only the access and refresh tokens (called after a silent token refresh). */
-export async function updateTokens(accessToken: string, refreshToken: string): Promise<void> {
+export async function updateTokens(
+  accessToken: string,
+  refreshToken: string,
+): Promise<void> {
   await Promise.all([
-    save(TOKEN_KEY,   accessToken),
+    save(TOKEN_KEY, accessToken),
     save(REFRESH_KEY, refreshToken),
   ]);
 }
 
 export async function loadSession(): Promise<Session | null> {
   try {
-    const [token, refreshToken, role, rolesJson, nameAr, employeeId] = await Promise.all([
-      load(TOKEN_KEY),
-      load(REFRESH_KEY),
-      load(ROLE_KEY),
-      load(ROLES_KEY),
-      load(NAME_KEY),
-      load(EID_KEY),
-    ]);
+    // The returned values follow the same order as the load calls below.
+    const [token, refreshToken, role, rolesJson, nameAr, employeeId] =
+      await Promise.all([
+        load(TOKEN_KEY),
+        load(REFRESH_KEY),
+        load(ROLE_KEY),
+        load(ROLES_KEY),
+        load(NAME_KEY),
+        load(EID_KEY),
+      ]);
     if (!token || !role) return null;
     let roles: EmployeeRole[];
-    try { roles = rolesJson ? JSON.parse(rolesJson) : [role as EmployeeRole]; }
-    catch { roles = [role as EmployeeRole]; }
+    try {
+      roles = rolesJson ? JSON.parse(rolesJson) : [role as EmployeeRole];
+    } catch {
+      roles = [role as EmployeeRole];
+    }
     return {
       token,
-      refreshToken: refreshToken ?? '',
+      refreshToken: refreshToken ?? "",
       role: role as EmployeeRole,
       roles,
-      nameAr: nameAr ?? '',
-      employeeId: employeeId ?? '',
+      nameAr: nameAr ?? "",
+      employeeId: employeeId ?? "",
     };
   } catch {
     // SecureStore can fail if the keychain is locked or the device is in an
@@ -131,7 +156,7 @@ export async function clearSession(): Promise<void> {
 /** Parse JWT payload without verifying signature (signature is verified server-side). */
 export function parseJwtPayload(token: string): Record<string, unknown> | null {
   try {
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const json = atob(base64);
     return JSON.parse(json);
   } catch {
@@ -141,7 +166,7 @@ export function parseJwtPayload(token: string): Record<string, unknown> | null {
 
 export function isTokenExpired(token: string): boolean {
   const payload = parseJwtPayload(token);
-  if (!payload || typeof payload.exp !== 'number') return true;
+  if (!payload || typeof payload.exp !== "number") return true;
   // Consider expired 30s before actual expiry to avoid edge-case races
   return Date.now() / 1000 > payload.exp - 30;
 }

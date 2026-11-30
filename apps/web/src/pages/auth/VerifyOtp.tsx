@@ -1,24 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation } from 'wouter';
-import { authApi } from '@/services/api';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { useMutation } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import React, { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import { authApi } from "@/services/api";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 
 export const VerifyOtp: React.FC = () => {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const searchParams = new URLSearchParams(window.location.search);
-  const nationalId = searchParams.get('nationalId');
+  const nationalId = searchParams.get("nationalId");
   const { toast } = useToast();
-  const [otp, setOtp] = useState('');
+  // Keep the values this screen needs to remember, such as form input.
+  const [otp, setOtp] = useState("");
   const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
     if (!nationalId) {
-      setLocation('/login');
+      setLocation("/login");
     }
   }, [nationalId, setLocation]);
 
@@ -30,40 +41,41 @@ export const VerifyOtp: React.FC = () => {
     return undefined;
   }, [countdown]);
 
+  // Send a change to the server, then handle success or show an error.
   const verifyMutation = useMutation({
     mutationFn: () => authApi.verifyOtp(nationalId!, otp),
     onSuccess: () => {
       toast({
-        title: 'تم التحقق بنجاح',
-        description: 'حسابك الآن قيد المراجعة من قبل الإدارة',
+        title: "تم التحقق بنجاح",
+        description: "حسابك الآن قيد المراجعة من قبل الإدارة",
       });
-      setLocation('/waiting');
+      setLocation("/waiting");
     },
     onError: (error: any) => {
       toast({
-        title: 'فشل التحقق',
-        description: error.message || 'رمز التحقق غير صحيح',
-        variant: 'destructive'
+        title: "فشل التحقق",
+        description: error.message || "رمز التحقق غير صحيح",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const resendMutation = useMutation({
     mutationFn: () => authApi.resendOtp(nationalId!),
     onSuccess: () => {
       toast({
-        title: 'تم الإرسال',
-        description: 'تم إرسال رمز تحقق جديد إلى رقم جوالك',
+        title: "تم الإرسال",
+        description: "تم إرسال رمز تحقق جديد إلى رقم جوالك",
       });
       setCountdown(60);
     },
     onError: (error: any) => {
       toast({
-        title: 'خطأ',
-        description: error.message || 'فشل إرسال الرمز الجديد',
-        variant: 'destructive'
+        title: "خطأ",
+        description: error.message || "فشل إرسال الرمز الجديد",
+        variant: "destructive",
       });
-    }
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -83,31 +95,42 @@ export const VerifyOtp: React.FC = () => {
       <div className="w-full max-w-md p-4 relative z-10">
         <Card className="border-border bg-card/60 backdrop-blur-xl shadow-2xl">
           <CardHeader className="space-y-2 text-center pb-8">
-            <CardTitle className="text-2xl font-bold tracking-tight">التحقق من رقم الجوال</CardTitle>
-            <CardDescription>أدخل الرمز المكون من 6 أرقام المرسل إلى جوالك</CardDescription>
+            <CardTitle className="text-2xl font-bold tracking-tight">
+              التحقق من رقم الجوال
+            </CardTitle>
+            <CardDescription>
+              أدخل الرمز المكون من 6 أرقام المرسل إلى جوالك
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-8 flex flex-col items-center">
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-8 flex flex-col items-center"
+            >
               <div dir="ltr" className="flex justify-center">
                 <InputOTP maxLength={6} value={otp} onChange={setOtp}>
                   <InputOTPGroup className="gap-2">
                     {[0, 1, 2, 3, 4, 5].map((index) => (
-                      <InputOTPSlot 
-                        key={index} 
-                        index={index} 
-                        className="w-12 h-14 text-xl border-border bg-black/20 rounded-md" 
+                      <InputOTPSlot
+                        key={index}
+                        index={index}
+                        className="w-12 h-14 text-xl border-border bg-black/20 rounded-md"
                       />
                     ))}
                   </InputOTPGroup>
                 </InputOTP>
               </div>
-              
-              <Button 
-                type="submit" 
-                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]" 
+
+              <Button
+                type="submit"
+                className="w-full h-11 text-base font-semibold shadow-[0_0_15px_rgba(0,230,118,0.2)]"
                 disabled={otp.length !== 6 || verifyMutation.isPending}
               >
-                {verifyMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : 'تأكيد الرمز'}
+                {verifyMutation.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  "تأكيد الرمز"
+                )}
               </Button>
             </form>
 
@@ -122,7 +145,9 @@ export const VerifyOtp: React.FC = () => {
                 {resendMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin ml-2" />
                 ) : null}
-                {countdown > 0 ? `إعادة الإرسال بعد ${countdown} ثانية` : 'إعادة إرسال الرمز'}
+                {countdown > 0
+                  ? `إعادة الإرسال بعد ${countdown} ثانية`
+                  : "إعادة إرسال الرمز"}
               </Button>
             </div>
           </CardContent>

@@ -1,33 +1,45 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { announcementApi } from '@/services/api';
-import { queryKeys } from '@/services/queryKeys';
-import { useToast } from '@/hooks/use-toast';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
-import { EmptyState } from '@/components/shared/EmptyState';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
-import { Bell, MessageSquare, Pin, Clock, ChevronRight, Send, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import React, { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { announcementApi } from "@/services/api";
+import { queryKeys } from "@/services/queryKeys";
+import { useToast } from "@/hooks/use-toast";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import {
+  Bell,
+  MessageSquare,
+  Pin,
+  Clock,
+  ChevronRight,
+  Send,
+  Loader2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export const Announcements: React.FC = () => {
+  // Keep the values this screen needs to remember, such as form input.
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
   return (
     <div className="space-y-6">
-      <PageHeader 
-        title="الإشعارات والتبليغات" 
+      <PageHeader
+        title="الإشعارات والتبليغات"
         description="قرارات وتعاميم إدارية هامة"
       />
-      
+
       {activeThreadId ? (
-        <AnnouncementThread threadId={activeThreadId} onBack={() => setActiveThreadId(null)} />
+        <AnnouncementThread
+          threadId={activeThreadId}
+          onBack={() => setActiveThreadId(null)}
+        />
       ) : (
         <AnnouncementList onSelectThread={setActiveThreadId} />
       )}
@@ -35,26 +47,38 @@ export const Announcements: React.FC = () => {
   );
 };
 
-const AnnouncementList: React.FC<{ onSelectThread: (id: string) => void }> = ({ onSelectThread }) => {
+const AnnouncementList: React.FC<{ onSelectThread: (id: string) => void }> = ({
+  onSelectThread,
+}) => {
+  // Load saved data. The query also tells the screen when it is loading or has failed.
   const { data: announcements, isLoading } = useQuery({
     queryKey: queryKeys.announcements.list,
     queryFn: announcementApi.list,
   });
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('ar-SA', { 
-      year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+    return new Date(dateStr).toLocaleDateString("ar-SA", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
-  if (isLoading) return <Card className="p-8"><LoadingSpinner /></Card>;
-  
+  if (isLoading)
+    return (
+      <Card className="p-8">
+        <LoadingSpinner />
+      </Card>
+    );
+
   if (!announcements || announcements.length === 0) {
     return (
-      <EmptyState 
-        icon={Bell} 
-        title="لا توجد إشعارات" 
-        description="لا توجد أي تعاميم أو إشعارات إدارية في الوقت الحالي." 
+      <EmptyState
+        icon={Bell}
+        title="لا توجد إشعارات"
+        description="لا توجد أي تعاميم أو إشعارات إدارية في الوقت الحالي."
       />
     );
   }
@@ -62,11 +86,13 @@ const AnnouncementList: React.FC<{ onSelectThread: (id: string) => void }> = ({ 
   return (
     <div className="grid grid-cols-1 gap-4">
       {announcements.map((announcement) => (
-        <Card 
-          key={announcement.id} 
+        <Card
+          key={announcement.id}
           className={cn(
             "border-border transition-all cursor-pointer hover:bg-card/80 group",
-            announcement.pinned ? "bg-primary/5 border-primary/20" : "bg-card/50"
+            announcement.pinned
+              ? "bg-primary/5 border-primary/20"
+              : "bg-card/50",
           )}
           onClick={() => onSelectThread(announcement.id)}
         >
@@ -113,10 +139,13 @@ const AnnouncementList: React.FC<{ onSelectThread: (id: string) => void }> = ({ 
 };
 
 const replySchema = z.object({
-  body: z.string().min(1, 'يجب كتابة رد أولاً')
+  body: z.string().min(1, "يجب كتابة رد أولاً"),
 });
 
-const AnnouncementThread: React.FC<{ threadId: string, onBack: () => void }> = ({ threadId, onBack }) => {
+const AnnouncementThread: React.FC<{
+  threadId: string;
+  onBack: () => void;
+}> = ({ threadId, onBack }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -127,74 +156,121 @@ const AnnouncementThread: React.FC<{ threadId: string, onBack: () => void }> = (
 
   const form = useForm<z.infer<typeof replySchema>>({
     resolver: zodResolver(replySchema),
-    defaultValues: { body: '' }
+    defaultValues: { body: "" },
   });
 
+  // Send a change to the server, then handle success or show an error.
   const replyMutation = useMutation({
     mutationFn: (body: string) => announcementApi.reply(threadId, body),
     onSuccess: () => {
       form.reset();
-      queryClient.invalidateQueries({ queryKey: queryKeys.announcements.thread(threadId) });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.announcements.thread(threadId),
+      });
       queryClient.invalidateQueries({ queryKey: queryKeys.announcements.list });
-      toast({ title: 'تم', description: 'تمت إضافة ردك بنجاح' });
+      toast({ title: "تم", description: "تمت إضافة ردك بنجاح" });
     },
     onError: () => {
-      toast({ title: 'خطأ', description: 'فشل إضافة الرد', variant: 'destructive' });
-    }
+      toast({
+        title: "خطأ",
+        description: "فشل إضافة الرد",
+        variant: "destructive",
+      });
+    },
   });
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('ar-SA', { 
-      year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+    return new Date(dateStr).toLocaleDateString("ar-SA", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
-  if (isLoading) return <Card className="p-8"><LoadingSpinner /></Card>;
+  if (isLoading)
+    return (
+      <Card className="p-8">
+        <LoadingSpinner />
+      </Card>
+    );
   if (!thread) return null;
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" onClick={onBack} className="text-muted-foreground hover:text-foreground pl-0 group mb-2">
+      <Button
+        variant="ghost"
+        onClick={onBack}
+        className="text-muted-foreground hover:text-foreground pl-0 group mb-2"
+      >
         <ChevronRight className="h-5 w-5 ml-1 transition-transform group-hover:-translate-x-1" />
         العودة للقائمة
       </Button>
 
       {/* OP */}
       <Card className="border-border bg-card shadow-md relative overflow-hidden">
-        {thread.pinned && <div className="absolute top-0 right-0 left-0 h-1 bg-[#C9963F]" />}
+        {thread.pinned && (
+          <div className="absolute top-0 right-0 left-0 h-1 bg-[#C9963F]" />
+        )}
         <CardHeader className="pb-4">
           <div className="flex items-center gap-2 mb-3 text-sm text-muted-foreground border-b border-border/50 pb-3">
             <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center text-primary font-bold border border-primary/20">
               {thread.authorNameAr.charAt(0)}
             </div>
             <div>
-              <p className="font-medium text-foreground">{thread.authorNameAr}</p>
-              <p className="text-xs">{thread.authorRole} • {formatDate(thread.createdAt)}</p>
+              <p className="font-medium text-foreground">
+                {thread.authorNameAr}
+              </p>
+              <p className="text-xs">
+                {thread.authorRole} • {formatDate(thread.createdAt)}
+              </p>
             </div>
-            {thread.pinned && <Badge variant="outline" className="mr-auto text-[#C9963F] border-[#C9963F]/30 bg-[#C9963F]/5">إشعار مثبت</Badge>}
+            {thread.pinned && (
+              <Badge
+                variant="outline"
+                className="mr-auto text-[#C9963F] border-[#C9963F]/30 bg-[#C9963F]/5"
+              >
+                إشعار مثبت
+              </Badge>
+            )}
           </div>
-          <CardTitle className="text-xl leading-relaxed">{thread.title}</CardTitle>
+          <CardTitle className="text-xl leading-relaxed">
+            {thread.title}
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm md:text-base leading-loose whitespace-pre-wrap">{thread.body}</p>
+          <p className="text-sm md:text-base leading-loose whitespace-pre-wrap">
+            {thread.body}
+          </p>
         </CardContent>
       </Card>
 
       {/* Replies */}
       <div className="pl-6 space-y-4 pt-4 border-r-2 border-border/30 mr-6 pr-6">
         <h3 className="text-sm font-semibold text-muted-foreground mb-6 flex items-center gap-2">
-          <MessageSquare className="h-4 w-4" /> الردود والتعليقات ({thread.replyCount})
+          <MessageSquare className="h-4 w-4" /> الردود والتعليقات (
+          {thread.replyCount})
         </h3>
-        
+
         {thread.replies?.map((reply) => (
-          <Card key={reply.id} className="bg-card/40 border-border/50 rounded-lg">
+          <Card
+            key={reply.id}
+            className="bg-card/40 border-border/50 rounded-lg"
+          >
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs">
-                <span className="font-medium text-foreground">{reply.authorNameAr}</span>
+                <span className="font-medium text-foreground">
+                  {reply.authorNameAr}
+                </span>
                 <span className="text-muted-foreground/50">•</span>
-                <span className="text-muted-foreground">{reply.authorRole}</span>
+                <span className="text-muted-foreground">
+                  {reply.authorRole}
+                </span>
                 <span className="text-muted-foreground/50">•</span>
-                <span className="text-muted-foreground">{formatDate(reply.createdAt)}</span>
+                <span className="text-muted-foreground">
+                  {formatDate(reply.createdAt)}
+                </span>
               </div>
               <p className="text-sm whitespace-pre-wrap">{reply.body}</p>
             </CardContent>
@@ -204,29 +280,40 @@ const AnnouncementThread: React.FC<{ threadId: string, onBack: () => void }> = (
         {/* Reply Form */}
         <div className="pt-4">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit((d) => replyMutation.mutate(d.body))} className="flex items-end gap-2">
+            <form
+              onSubmit={form.handleSubmit((d) => replyMutation.mutate(d.body))}
+              className="flex items-end gap-2"
+            >
               <FormField
                 control={form.control}
                 name="body"
                 render={({ field }) => (
                   <FormItem className="flex-1 mb-0">
                     <FormControl>
-                      <Input 
-                        placeholder="اكتب تعليقاً..." 
-                        className="bg-black/20 border-border h-11" 
+                      <Input
+                        placeholder="اكتب تعليقاً..."
+                        className="bg-black/20 border-border h-11"
                         autoComplete="off"
-                        {...field} 
+                        {...field}
                       />
                     </FormControl>
                   </FormItem>
                 )}
               />
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 className="h-11 px-6 shadow-[0_0_10px_rgba(0,230,118,0.15)]"
-                disabled={!form.watch('body')?.trim() || replyMutation.isPending}
+                disabled={
+                  !form.watch("body")?.trim() || replyMutation.isPending
+                }
               >
-                {replyMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Send className="h-4 w-4 ml-2" /> إرسال</>}
+                {replyMutation.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 ml-2" /> إرسال
+                  </>
+                )}
               </Button>
             </form>
           </Form>
@@ -237,4 +324,4 @@ const AnnouncementThread: React.FC<{ threadId: string, onBack: () => void }> = (
 };
 
 // Adding Badge import
-import { Badge } from '@/components/ui/badge';
+import { Badge } from "@/components/ui/badge";

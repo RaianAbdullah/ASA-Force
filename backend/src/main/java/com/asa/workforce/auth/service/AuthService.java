@@ -72,11 +72,11 @@ public class AuthService {
     // ── Register ─────────────────────────────────────────────────────────────
 
     @Transactional
-    public RegisterResponse register(RegisterRequest req, HttpServletRequest httpReq) {
+    public RegisterResponse register(RegisterRequest req, HttpServletRequest httpRequest) {
         if (employeeRepository.existsByNationalId(req.getNationalId())) {
             auditService.log(AuditService.REGISTER, null,
                     Map.of("nationalId", mask(req.getNationalId()), "reason", "duplicate_national_id"),
-                    httpReq);
+                    httpRequest);
             throw new IllegalArgumentException("National ID already registered");
         }
         if (employeeRepository.existsByPhoneNumber(req.getPhoneNumber())) {
@@ -91,7 +91,7 @@ public class AuthService {
         String otp    = generateOtp();
         OffsetDateTime xAt = OffsetDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES);
 
-        Employee emp = Employee.builder()
+        Employee employee = Employee.builder()
                 .nationalId(req.getNationalId())
                 .firstNameAr(req.getFirstNameAr())
                 .middleNameAr(req.getMiddleNameAr())
@@ -104,23 +104,23 @@ public class AuthService {
                 .otpExpiresAt(xAt)
                 .build();
 
-        emp = employeeRepository.save(emp);
+        employee = employeeRepository.save(employee);
 
-        delivery.send(emp.getPhoneNumber(), "ASA-Force verification code: " + otp + ". Expires in 5 minutes.");
+        delivery.send(employee.getPhoneNumber(), "ASA-Force verification code: " + otp + ". Expires in 5 minutes.");
 
-        auditService.log(AuditService.REGISTER, emp,
-                Map.of("maskedId", mask(req.getNationalId())), httpReq);
+        auditService.log(AuditService.REGISTER, employee,
+                Map.of("maskedId", mask(req.getNationalId())), httpRequest);
 
         List<String> adminTokens = pushTokenRepository.findAdminPushTokens();
         pushService.sendToTokens(adminTokens,
                 "طلب تسجيل جديد — New Registration",
-                emp.getFirstNameAr() + " " + emp.getLastNameAr() + " is awaiting OTP verification",
-                Map.of("type", "new_registration", "employeeId", emp.getId().toString()));
+                employee.getFirstNameAr() + " " + employee.getLastNameAr() + " is awaiting OTP verification",
+                Map.of("type", "new_registration", "employeeId", employee.getId().toString()));
 
         return RegisterResponse.builder()
-                .employeeId(emp.getId().toString())
+                .employeeId(employee.getId().toString())
                 .nationalId(mask(req.getNationalId()))
-                .status(emp.getStatus().name())
+                .status(employee.getStatus().name())
                 .message("Registration submitted. Please verify with the OTP sent to your phone.")
                 .maskedPhone(maskPhone(req.getPhoneNumber()))
                 .otpHint(otpLogToConsole ? "[DEV] OTP logged to server console" : null)
@@ -130,7 +130,7 @@ public class AuthService {
     // ── Resend OTP ───────────────────────────────────────────────────────────
 
     @Transactional
-    public void resendOtp(ResendOtpRequest req, HttpServletRequest httpReq) {
+    public void resendOtp(ResendOtpRequest req, HttpServletRequest httpRequest) {
         // Silently succeed for unknown national IDs or accounts that are not in
         // PENDING_VERIFICATION state.  Returning the same generic response
         // regardless of outcome prevents callers from enumerating account
@@ -142,69 +142,69 @@ public class AuthService {
             return;
         }
 
-        Employee emp = empOpt.get();
+        Employee employee = empOpt.get();
         String otp   = generateOtp();
         OffsetDateTime expiresAt = OffsetDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES);
 
-        emp.setOtpCode(passwordEncoder.encode(otp));
-        emp.setOtpExpiresAt(expiresAt);
-        emp.setOtpAttempts((short) 0);
-        employeeRepository.save(emp);
+        employee.setOtpCode(passwordEncoder.encode(otp));
+        employee.setOtpExpiresAt(expiresAt);
+        employee.setOtpAttempts((short) 0);
+        employeeRepository.save(employee);
 
-        delivery.send(emp.getPhoneNumber(), "ASA-Force verification code: " + otp + ". Expires in 5 minutes.");
+        delivery.send(employee.getPhoneNumber(), "ASA-Force verification code: " + otp + ". Expires in 5 minutes.");
 
-        auditService.log(AuditService.REGISTER, emp,
-                Map.of("action", "otp_resend", "maskedId", mask(req.getNationalId())), httpReq);
+        auditService.log(AuditService.REGISTER, employee,
+                Map.of("action", "otp_resend", "maskedId", mask(req.getNationalId())), httpRequest);
         log.info("[AUTH] OTP resent for nationalId={}", mask(req.getNationalId()));
     }
 
     // ── Verify OTP ───────────────────────────────────────────────────────────
 
     @Transactional(noRollbackFor = {IllegalArgumentException.class, IllegalStateException.class})
-    public VerifyOtpResponse verifyOtp(VerifyOtpRequest req, HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findForAuthentication(req.getNationalId())
+    public VerifyOtpResponse verifyOtp(VerifyOtpRequest req, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findForAuthentication(req.getNationalId())
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
-        if (emp.getStatus() != Status.PENDING_VERIFICATION) {
+        if (employee.getStatus() != Status.PENDING_VERIFICATION) {
             throw new IllegalStateException("Account is not awaiting OTP verification");
         }
-        if (emp.getOtpAttempts() >= MAX_OTP_ATTEMPTS) {
-            auditService.log(AuditService.OTP_LOCKED, emp,
-                    Map.of("attempts", emp.getOtpAttempts()), httpReq);
+        if (employee.getOtpAttempts() >= MAX_OTP_ATTEMPTS) {
+            auditService.log(AuditService.OTP_LOCKED, employee,
+                    Map.of("attempts", employee.getOtpAttempts()), httpRequest);
             throw new IllegalStateException(
                     "Account locked after " + MAX_OTP_ATTEMPTS +
                     " failed OTP attempts. Please contact HR.");
         }
-        if (emp.getOtpExpiresAt() == null || OffsetDateTime.now().isAfter(emp.getOtpExpiresAt())) {
+        if (employee.getOtpExpiresAt() == null || OffsetDateTime.now().isAfter(employee.getOtpExpiresAt())) {
             throw new IllegalStateException("OTP has expired. Please request a new one.");
         }
-        if (!passwordEncoder.matches(req.getOtpCode(), emp.getOtpCode())) {
-            emp.setOtpAttempts((short) (emp.getOtpAttempts() + 1));
-            employeeRepository.save(emp);
-            auditService.log(AuditService.OTP_VERIFY_FAILURE, emp,
-                    Map.of("attempts", emp.getOtpAttempts(),
-                           "remaining", MAX_OTP_ATTEMPTS - emp.getOtpAttempts()),
-                    httpReq);
-            int remaining = MAX_OTP_ATTEMPTS - emp.getOtpAttempts();
+        if (!passwordEncoder.matches(req.getOtpCode(), employee.getOtpCode())) {
+            employee.setOtpAttempts((short) (employee.getOtpAttempts() + 1));
+            employeeRepository.save(employee);
+            auditService.log(AuditService.OTP_VERIFY_FAILURE, employee,
+                    Map.of("attempts", employee.getOtpAttempts(),
+                           "remaining", MAX_OTP_ATTEMPTS - employee.getOtpAttempts()),
+                    httpRequest);
+            int remaining = MAX_OTP_ATTEMPTS - employee.getOtpAttempts();
             throw new IllegalArgumentException(
                     "Invalid OTP code. " + remaining + " attempt(s) remaining.");
         }
 
-        emp.setOtpCode(null);
-        emp.setOtpExpiresAt(null);
-        emp.setOtpAttempts((short) 0);
-        emp.setStatus(Status.PENDING_APPROVAL);
-        employeeRepository.save(emp);
+        employee.setOtpCode(null);
+        employee.setOtpExpiresAt(null);
+        employee.setOtpAttempts((short) 0);
+        employee.setStatus(Status.PENDING_APPROVAL);
+        employeeRepository.save(employee);
 
-        auditService.log(AuditService.OTP_VERIFY_SUCCESS, emp,
-                Map.of("status", "PENDING_APPROVAL"), httpReq);
+        auditService.log(AuditService.OTP_VERIFY_SUCCESS, employee,
+                Map.of("status", "PENDING_APPROVAL"), httpRequest);
         log.info("[AUTH] Employee {} OTP verified → PENDING_APPROVAL", mask(req.getNationalId()));
 
         List<String> adminTokens = pushTokenRepository.findAdminPushTokens();
         pushService.sendToTokens(adminTokens,
                 "موظف ينتظر الموافقة — Awaiting Approval",
-                emp.getFirstNameAr() + " " + emp.getLastNameAr() + " has verified their OTP",
-                Map.of("type", "pending_approval", "employeeId", emp.getId().toString()));
+                employee.getFirstNameAr() + " " + employee.getLastNameAr() + " has verified their OTP",
+                Map.of("type", "pending_approval", "employeeId", employee.getId().toString()));
 
         return VerifyOtpResponse.builder()
                 .status(Status.PENDING_APPROVAL.name())
@@ -214,58 +214,82 @@ public class AuthService {
 
     // ── Login ─────────────────────────────────────────────────────────────────
 
+    // Save failed login counts even when login ends with an error.
     @Transactional(noRollbackFor = {IllegalArgumentException.class, IllegalStateException.class})
-    public LoginResponse login(LoginRequest req, HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findForAuthentication(req.getNationalId())
+    public LoginResponse login(LoginRequest req, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findForAuthentication(req.getNationalId())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
 
-        if (emp.getLoginLockedUntil() != null &&
-                OffsetDateTime.now().isBefore(emp.getLoginLockedUntil())) {
-            auditService.log(AuditService.LOGIN_LOCKED, emp,
-                    Map.of("lockedUntil", emp.getLoginLockedUntil().toString()), httpReq);
+        checkLoginLock(employee, httpRequest);
+        checkPassword(employee, req.getPassword(), httpRequest);
+        checkAccountStatus(employee);
+        clearLoginFailures(employee);
+        return createLoginSession(employee, httpRequest);
+    }
+
+    // Stop login while the temporary lock is still active.
+    private void checkLoginLock(Employee employee, HttpServletRequest httpRequest) {
+        if (employee.getLoginLockedUntil() != null &&
+                OffsetDateTime.now().isBefore(employee.getLoginLockedUntil())) {
+            auditService.log(AuditService.LOGIN_LOCKED, employee,
+                    Map.of("lockedUntil", employee.getLoginLockedUntil().toString()), httpRequest);
             throw new IllegalStateException(
                     "Account temporarily locked due to too many failed login attempts. " +
                     "Try again in " + LOGIN_LOCK_MINUTES + " minutes.");
         }
+    }
 
-        if (!passwordEncoder.matches(req.getPassword(), emp.getPasswordHash())) {
-            short attempts = (short) (emp.getLoginAttempts() + 1);
-            emp.setLoginAttempts(attempts);
+    // BCrypt compares the entered password with the saved hash. Never store the plain password.
+    private void checkPassword(Employee employee, String password, HttpServletRequest httpRequest) {
+        if (!passwordEncoder.matches(password, employee.getPasswordHash())) {
+            short attempts = (short) (employee.getLoginAttempts() + 1);
+            employee.setLoginAttempts(attempts);
             if (attempts >= MAX_LOGIN_ATTEMPTS) {
-                emp.setLoginLockedUntil(OffsetDateTime.now().plusMinutes(LOGIN_LOCK_MINUTES));
-                emp.setLoginAttempts((short) 0);
+                employee.setLoginLockedUntil(OffsetDateTime.now().plusMinutes(LOGIN_LOCK_MINUTES));
+                employee.setLoginAttempts((short) 0);
                 log.warn("[SECURITY] Account {} locked after {} failed login attempts",
-                        mask(req.getNationalId()), MAX_LOGIN_ATTEMPTS);
+                        mask(employee.getNationalId()), MAX_LOGIN_ATTEMPTS);
             }
-            employeeRepository.save(emp);
-            auditService.log(AuditService.LOGIN_FAILURE, emp,
-                    Map.of("attempts", attempts), httpReq);
+            employeeRepository.save(employee);
+            auditService.log(AuditService.LOGIN_FAILURE, employee,
+                    Map.of("attempts", attempts), httpRequest);
             throw new IllegalArgumentException("Invalid credentials");
         }
+    }
 
-        switch (emp.getStatus()) {
-            case PENDING_VERIFICATION ->
-                throw new IllegalStateException("Please verify your OTP first.");
-            case PENDING_APPROVAL ->
-                throw new IllegalStateException("Your account is pending admin approval.");
-            case SUSPENDED ->
-                throw new IllegalStateException("Your account has been suspended. Contact HR.");
-            case REJECTED ->
-                throw new IllegalStateException("Your registration was rejected. Contact HR.");
-            default -> { /* ACTIVE — fall through */ }
+    private void checkAccountStatus(Employee employee) {
+        // A correct password is not enough: the account must also be approved.
+        Status accountStatus = employee.getStatus();
+        if (accountStatus == Status.PENDING_VERIFICATION) {
+            throw new IllegalStateException("Please verify your OTP first.");
         }
+        if (accountStatus == Status.PENDING_APPROVAL) {
+            throw new IllegalStateException("Your account is pending admin approval.");
+        }
+        if (accountStatus == Status.SUSPENDED) {
+            throw new IllegalStateException("Your account has been suspended. Contact HR.");
+        }
+        if (accountStatus == Status.REJECTED) {
+            throw new IllegalStateException("Your registration was rejected. Contact HR.");
+        }
+    }
 
-        emp.setLoginAttempts((short) 0);
-        emp.setLoginLockedUntil(null);
-        employeeRepository.save(emp);
+    // A successful login starts a fresh count of failed attempts.
+    private void clearLoginFailures(Employee employee) {
+        employee.setLoginAttempts((short) 0);
+        employee.setLoginLockedUntil(null);
+        employeeRepository.save(employee);
+    }
 
-        String accessToken  = jwtService.generateToken(emp);
-        String deviceInfo   = truncate(httpReq.getHeader("User-Agent"), 200);
-        String refreshToken = refreshTokenService.createForEmployee(emp, deviceInfo);
+    // Return a short-lived access token and a refresh token for renewing this login.
+    private LoginResponse createLoginSession(Employee employee, HttpServletRequest httpRequest) {
+        String accessToken = jwtService.generateToken(employee);
+        String deviceInfo = truncate(httpRequest.getHeader("User-Agent"), 200);
+        String refreshToken = refreshTokenService.createForEmployee(employee, deviceInfo);
 
-        auditService.log(AuditService.LOGIN_SUCCESS, emp,
-                Map.of("role", emp.getRole().name()), httpReq);
-        log.info("[AUTH] Login success: {} role={}", mask(req.getNationalId()), emp.getRole());
+        auditService.log(AuditService.LOGIN_SUCCESS, employee,
+                Map.of("role", employee.getRole().name()), httpRequest);
+        log.info("[AUTH] Login success: {} role={}", mask(employee.getNationalId()), employee.getRole());
 
         return LoginResponse.builder()
                 .accessToken(accessToken)
@@ -273,45 +297,45 @@ public class AuthService {
                 .tokenType("Bearer")
                 .accessExpiresInSeconds((long) jwtService.getAccessExpiryMinutes() * 60)
                 .refreshExpiresInDays(refreshExpiryDays)
-                .employeeId(emp.getId().toString())
-                .role(emp.getRole().name())
-                .roles(emp.getRoles().stream().map(Employee.Role::name).toList())
-                .nameAr(fullNameAr(emp))
-                .departmentNameAr(emp.getDepartment() != null
-                        ? emp.getDepartment().getNameAr()
+                .employeeId(employee.getId().toString())
+                .role(employee.getRole().name())
+                .roles(employee.getRoles().stream().map(Employee.Role::name).toList())
+                .nameAr(fullNameAr(employee))
+                .departmentNameAr(employee.getDepartment() != null
+                        ? employee.getDepartment().getNameAr()
                         : null)
-                .status(emp.getStatus().name())
-                .mustChangePassword(emp.isMustChangePassword())
+                .status(employee.getStatus().name())
+                .mustChangePassword(employee.isMustChangePassword())
                 .build();
     }
 
     // ── Token Refresh ─────────────────────────────────────────────────────────
 
     @Transactional(noRollbackFor = IllegalStateException.class)
-    public LoginResponse refresh(RefreshRequest req, HttpServletRequest httpReq) {
+    public LoginResponse refresh(RefreshRequest req, HttpServletRequest httpRequest) {
         RefreshTokenService.RotationResult result;
         try {
             result = refreshTokenService.rotate(req.getRefreshToken());
         } catch (SecurityException ex) {
             // Reuse detected or invalid — audit and propagate
             auditService.log(AuditService.REFRESH_REUSE_DETECTED, null,
-                    Map.of("reason", ex.getMessage()), httpReq);
+                    Map.of("reason", ex.getMessage()), httpRequest);
             throw new IllegalStateException(ex.getMessage());
         }
 
-        Employee emp = result.employee();
+        Employee employee = result.employee();
 
         // Verify account is still ACTIVE
-        if (emp.getStatus() != Status.ACTIVE) {
+        if (employee.getStatus() != Status.ACTIVE) {
             // Immediately revoke the new token just created during rotation
-            refreshTokenService.revokeAllForEmployee(emp.getId());
+            refreshTokenService.revokeAllForEmployee(employee.getId());
             throw new IllegalStateException("Account is no longer active");
         }
 
-        String newAccessToken = jwtService.generateToken(emp);
+        String newAccessToken = jwtService.generateToken(employee);
 
-        auditService.log(AuditService.REFRESH_SUCCESS, emp,
-                Map.of("role", emp.getRole().name()), httpReq);
+        auditService.log(AuditService.REFRESH_SUCCESS, employee,
+                Map.of("role", employee.getRole().name()), httpRequest);
 
         return LoginResponse.builder()
                 .accessToken(newAccessToken)
@@ -319,22 +343,22 @@ public class AuthService {
                 .tokenType("Bearer")
                 .accessExpiresInSeconds((long) jwtService.getAccessExpiryMinutes() * 60)
                 .refreshExpiresInDays(refreshExpiryDays)
-                .employeeId(emp.getId().toString())
-                .role(emp.getRole().name())
-                .roles(emp.getRoles().stream().map(Employee.Role::name).toList())
-                .nameAr(fullNameAr(emp))
-                .departmentNameAr(emp.getDepartment() != null
-                        ? emp.getDepartment().getNameAr()
+                .employeeId(employee.getId().toString())
+                .role(employee.getRole().name())
+                .roles(employee.getRoles().stream().map(Employee.Role::name).toList())
+                .nameAr(fullNameAr(employee))
+                .departmentNameAr(employee.getDepartment() != null
+                        ? employee.getDepartment().getNameAr()
                         : null)
-                .status(emp.getStatus().name())
-                .mustChangePassword(emp.isMustChangePassword())
+                .status(employee.getStatus().name())
+                .mustChangePassword(employee.isMustChangePassword())
                 .build();
     }
 
     // ── Logout ────────────────────────────────────────────────────────────────
 
     @Transactional
-    public void logout(String bearerHeader, LogoutRequest body, HttpServletRequest httpReq) {
+    public void logout(String bearerHeader, LogoutRequest body, HttpServletRequest httpRequest) {
         // 1. Blacklist the access token jti
         if (bearerHeader != null && bearerHeader.startsWith("Bearer ")) {
             String token    = bearerHeader.substring(7);
@@ -342,13 +366,13 @@ public class AuthService {
             Instant expiry  = jwtService.extractExpiry(token);
             String natId    = jwtService.extractSubjectUnchecked(token);
 
-            Employee emp = null;
-            try { emp = employeeRepository.findByNationalId(natId).orElse(null); }
+            Employee employee = null;
+            try { employee = employeeRepository.findByNationalId(natId).orElse(null); }
             catch (Exception ignored) {}
 
             if (jti != null) {
                 blacklistService.revoke(
-                        jti, emp,
+                        jti, employee,
                         expiry != null
                             ? OffsetDateTime.ofInstant(expiry, ZoneOffset.UTC)
                             : OffsetDateTime.now().plusMinutes(jwtService.getAccessExpiryMinutes()),
@@ -361,8 +385,8 @@ public class AuthService {
                 refreshTokenService.revokeToken(body.getRefreshToken());
             }
 
-            auditService.log(AuditService.LOGOUT, emp,
-                    Map.of("maskedId", mask(natId)), httpReq);
+            auditService.log(AuditService.LOGOUT, employee,
+                    Map.of("maskedId", mask(natId)), httpRequest);
             log.info("[AUTH] Logout: {}", mask(natId));
         }
     }
@@ -371,9 +395,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public StatusResponse getStatus(String nationalId) {
-        Employee emp = employeeRepository.findByNationalId(nationalId).orElse(null);
+        Employee employee = employeeRepository.findByNationalId(nationalId).orElse(null);
 
-        if (emp == null) {
+        if (employee == null) {
             return StatusResponse.builder()
                     .nationalId(mask(nationalId))
                     .status("UNKNOWN")
@@ -381,7 +405,7 @@ public class AuthService {
                     .build();
         }
 
-        String message = switch (emp.getStatus()) {
+        String message = switch (employee.getStatus()) {
             case PENDING_VERIFICATION -> "OTP verification pending.";
             case PENDING_APPROVAL     -> "Account awaiting admin approval.";
             case ACTIVE               -> "Account is active.";
@@ -391,7 +415,7 @@ public class AuthService {
 
         return StatusResponse.builder()
                 .nationalId(mask(nationalId))
-                .status(emp.getStatus().name())
+                .status(employee.getStatus().name())
                 .message(message)
                 .build();
     }
@@ -403,19 +427,19 @@ public class AuthService {
      * In dev mode (app.otp.log-to-console=true), the raw token is printed to the log.
      */
     @Transactional
-    public void forgotPassword(ForgotPasswordRequest req, HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findByNationalId(req.getNationalId()).orElse(null);
+    public void forgotPassword(ForgotPasswordRequest req, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findByNationalId(req.getNationalId()).orElse(null);
 
-        auditService.log(AuditService.FORGOT_PASSWORD, emp,
-                Map.of("maskedId", mask(req.getNationalId())), httpReq);
+        auditService.log(AuditService.FORGOT_PASSWORD, employee,
+                Map.of("maskedId", mask(req.getNationalId())), httpRequest);
 
-        if (emp == null || emp.getStatus() != Status.ACTIVE) {
+        if (employee == null || employee.getStatus() != Status.ACTIVE) {
             // Silent — don't reveal whether the account exists
             return;
         }
 
         // Invalidate any outstanding tokens for this employee
-        passwordResetRepository.invalidatePreviousTokens(emp.getId(), OffsetDateTime.now());
+        passwordResetRepository.invalidatePreviousTokens(employee.getId(), OffsetDateTime.now());
 
         // Generate a cryptographically random 32-byte token (64-char hex)
         byte[] raw = new byte[32];
@@ -424,17 +448,17 @@ public class AuthService {
         String hash    = sha256Hex(rawHex);
 
         PasswordResetToken prt = PasswordResetToken.builder()
-                .employee(emp)
+                .employee(employee)
                 .tokenHash(hash)
                 .expiresAt(OffsetDateTime.now().plusMinutes(RESET_TOKEN_EXPIRY_MINUTES))
                 .build();
         passwordResetRepository.save(prt);
 
-        delivery.send(emp.getPhoneNumber(), "ASA-Force password reset token: " + rawHex + ". Expires in 15 minutes. Use it on the reset-password screen.");
+        delivery.send(employee.getPhoneNumber(), "ASA-Force password reset token: " + rawHex + ". Expires in 15 minutes. Use it on the reset-password screen.");
     }
 
     @Transactional
-    public void resetPassword(ResetPasswordRequest req, HttpServletRequest httpReq) {
+    public void resetPassword(ResetPasswordRequest req, HttpServletRequest httpRequest) {
         String hash = sha256Hex(req.getResetToken());
         PasswordResetToken prt = passwordResetRepository.findByTokenHash(hash)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired reset token"));
@@ -443,9 +467,9 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid or expired reset token");
         }
 
-        Employee emp = prt.getEmployee();
+        Employee employee = prt.getEmployee();
 
-        if (emp.getStatus() != Status.ACTIVE) {
+        if (employee.getStatus() != Status.ACTIVE) {
             throw new IllegalStateException("Account is not active");
         }
 
@@ -454,46 +478,46 @@ public class AuthService {
         passwordResetRepository.save(prt);
 
         // Reset password and record timestamp
-        emp.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
-        emp.setPasswordChangedAt(OffsetDateTime.now());
-        emp.setMustChangePassword(false);
-        emp.setLoginAttempts((short) 0);
-        emp.setLoginLockedUntil(null);
-        employeeRepository.save(emp);
+        employee.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        employee.setPasswordChangedAt(OffsetDateTime.now());
+        employee.setMustChangePassword(false);
+        employee.setLoginAttempts((short) 0);
+        employee.setLoginLockedUntil(null);
+        employeeRepository.save(employee);
 
         // Revoke all refresh sessions — forces re-login on all devices
-        int revoked = refreshTokenService.revokeAllForEmployee(emp.getId());
+        int revoked = refreshTokenService.revokeAllForEmployee(employee.getId());
 
-        auditService.log(AuditService.PASSWORD_RESET, emp,
-                Map.of("sessionsRevoked", revoked), httpReq);
+        auditService.log(AuditService.PASSWORD_RESET, employee,
+                Map.of("sessionsRevoked", revoked), httpRequest);
         log.info("[AUTH] Password reset complete for nationalId={} — {} sessions revoked",
-                mask(emp.getNationalId()), revoked);
+                mask(employee.getNationalId()), revoked);
     }
 
     // ── Change Password ───────────────────────────────────────────────────────
 
     @Transactional
-    public void changePassword(String nationalId, ChangePasswordRequest req, HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+    public void changePassword(String nationalId, ChangePasswordRequest req, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
-        if (!passwordEncoder.matches(req.getCurrentPassword(), emp.getPasswordHash())) {
-            auditService.log(AuditService.LOGIN_FAILURE, emp,
-                    Map.of("reason", "change_password_wrong_current"), httpReq);
+        if (!passwordEncoder.matches(req.getCurrentPassword(), employee.getPasswordHash())) {
+            auditService.log(AuditService.LOGIN_FAILURE, employee,
+                    Map.of("reason", "change_password_wrong_current"), httpRequest);
             throw new IllegalArgumentException("Current password is incorrect");
         }
 
-        emp.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
-        emp.setPasswordChangedAt(OffsetDateTime.now());
-        emp.setMustChangePassword(false);
-        emp.setMustChangePassword(false);   // clear forced-change flag set by admin creation
-        employeeRepository.save(emp);
+        employee.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        employee.setPasswordChangedAt(OffsetDateTime.now());
+        employee.setMustChangePassword(false);
+        employee.setMustChangePassword(false);   // clear forced-change flag set by admin creation
+        employeeRepository.save(employee);
 
         // Revoke all refresh sessions — user must re-login on all devices
-        int revoked = refreshTokenService.revokeAllForEmployee(emp.getId());
+        int revoked = refreshTokenService.revokeAllForEmployee(employee.getId());
 
-        auditService.log(AuditService.PASSWORD_CHANGED, emp,
-                Map.of("sessionsRevoked", revoked), httpReq);
+        auditService.log(AuditService.PASSWORD_CHANGED, employee,
+                Map.of("sessionsRevoked", revoked), httpRequest);
         log.info("[AUTH] Password changed for nationalId={} — {} sessions revoked",
                 mask(nationalId), revoked);
     }
@@ -502,11 +526,11 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public List<SessionDto> getSessions(String nationalId) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         return refreshTokenRepository
-                .findActiveByEmployeeId(emp.getId(), OffsetDateTime.now())
+                .findActiveByEmployeeId(employee.getId(), OffsetDateTime.now())
                 .stream()
                 .map(s -> SessionDto.builder()
                         .id(s.getId().toString())
@@ -519,15 +543,15 @@ public class AuthService {
     }
 
     @Transactional
-    public void revokeSession(String nationalId, UUID sessionId, HttpServletRequest httpReq) {
-        Employee emp = employeeRepository.findByNationalId(nationalId)
+    public void revokeSession(String nationalId, UUID sessionId, HttpServletRequest httpRequest) {
+        Employee employee = employeeRepository.findByNationalId(nationalId)
                 .orElseThrow(() -> new IllegalArgumentException("Employee not found"));
 
         RefreshTokenSession session = refreshTokenRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Session not found"));
 
         // Security: ensure the session belongs to this employee
-        if (!session.getEmployee().getId().equals(emp.getId())) {
+        if (!session.getEmployee().getId().equals(employee.getId())) {
             throw new SecurityException("Session does not belong to this account");
         }
 
@@ -536,23 +560,23 @@ public class AuthService {
             refreshTokenRepository.save(session);
         }
 
-        auditService.log(AuditService.SESSION_REVOKED, emp,
-                Map.of("sessionId", sessionId.toString()), httpReq);
+        auditService.log(AuditService.SESSION_REVOKED, employee,
+                Map.of("sessionId", sessionId.toString()), httpRequest);
     }
 
     @Transactional
-    public void logoutAll(String bearerHeader, HttpServletRequest httpReq) {
+    public void logoutAll(String bearerHeader, HttpServletRequest httpRequest) {
         if (bearerHeader == null || !bearerHeader.startsWith("Bearer ")) return;
         String token   = bearerHeader.substring(7);
         String jti     = jwtService.extractJti(token);
         String natId   = jwtService.extractSubjectUnchecked(token);
         Instant expiry = jwtService.extractExpiry(token);
 
-        Employee emp = null;
-        try { emp = employeeRepository.findByNationalId(natId).orElse(null); } catch (Exception ignored) {}
+        Employee employee = null;
+        try { employee = employeeRepository.findByNationalId(natId).orElse(null); } catch (Exception ignored) {}
 
         if (jti != null) {
-            blacklistService.revoke(jti, emp,
+            blacklistService.revoke(jti, employee,
                     expiry != null
                         ? OffsetDateTime.ofInstant(expiry, ZoneOffset.UTC)
                         : OffsetDateTime.now().plusMinutes(jwtService.getAccessExpiryMinutes()),
@@ -560,14 +584,14 @@ public class AuthService {
         }
 
         int revoked = 0;
-        if (emp != null) {
-            emp.setPasswordChangedAt(OffsetDateTime.now());
-            employeeRepository.save(emp);
-            revoked = refreshTokenService.revokeAllForEmployee(emp.getId());
+        if (employee != null) {
+            employee.setPasswordChangedAt(OffsetDateTime.now());
+            employeeRepository.save(employee);
+            revoked = refreshTokenService.revokeAllForEmployee(employee.getId());
         }
 
-        auditService.log(AuditService.LOGOUT_ALL, emp,
-                Map.of("maskedId", mask(natId), "sessionsRevoked", revoked), httpReq);
+        auditService.log(AuditService.LOGOUT_ALL, employee,
+                Map.of("maskedId", mask(natId), "sessionsRevoked", revoked), httpRequest);
         log.info("[AUTH] Logout-all: {} — {} sessions revoked", mask(natId), revoked);
     }
 
@@ -602,11 +626,11 @@ public class AuthService {
     }
 
     /** Builds the full Arabic display name, including middle name when present. */
-    private static String fullNameAr(Employee emp) {
-        String mid = emp.getMiddleNameAr();
+    private static String fullNameAr(Employee employee) {
+        String mid = employee.getMiddleNameAr();
         if (mid != null && !mid.isBlank()) {
-            return emp.getFirstNameAr() + " " + mid.trim() + " " + emp.getLastNameAr();
+            return employee.getFirstNameAr() + " " + mid.trim() + " " + employee.getLastNameAr();
         }
-        return emp.getFirstNameAr() + " " + emp.getLastNameAr();
+        return employee.getFirstNameAr() + " " + employee.getLastNameAr();
     }
 }
